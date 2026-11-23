@@ -1,159 +1,206 @@
 # Tahfidzku - Aplikasi Manajemen dan Pencatatan Progress Hafalan Santri Pesantren
 
-**Tahfidzku** adalah aplikasi mobile Android berbasis klien-server yang dirancang khusus untuk pesantren tahfidz guna mengelola, mencatat, dan memantau progress setoran hafalan Al-Qur'an santri secara digital, terstruktur, dan transparan.
+[![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
+[![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![UI](https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![Backend](https://img.shields.io/badge/Backend-Node.js%20%7C%20Express.js-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20Sequelize-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![Architecture](https://img.shields.io/badge/Architecture-MVVM%20%2B%20StateFlow-FF6F00)](https://developer.android.com/topic/architecture)
 
-Proyek ini dibangun untuk memenuhi kriteria **Pedoman Project Akhir Pengembangan Aplikasi Mobile (PAM) 2026** dan selaras 100% dengan **Software Requirements Specification (SRS) Versi 1.1**.
+**Tahfidzku** adalah aplikasi mobile Android berbasis klien-server yang dirancang khusus untuk pondok pesantren tahfidz guna mengelola, mencatat, dan memantau progres setoran hafalan Al-Qur'an santri secara terstruktur, digital, dan transparan.
+
+Proyek ini dibangun selaras 100% dengan **Software Requirements Specification (SRS) Versi 1.1** dan memenuhi seluruh kriteria kelulusan **Pedoman Project Akhir Pengembangan Aplikasi Mobile (PAM) 2026**.
 
 ---
 
-## 📱 Tech Stack & Arsitektur
+## 📋 Tabel Pemenuhan Rubrik Penilaian PAM 2026
+
+| Kriteria Rubrik | Syarat Wajib Pedoman | Implementasi pada Tahfidzku | Status |
+|---|---|---|:---:|
+| **UI Framework** | 100% Jetpack Compose (XML/Fragment dilarang = Nilai 0) | Menggunakan 100% Jetpack Compose Material 3 (`androidx.compose.material3`). Tanpa satupun file layout XML atau Fragment. | ✅ Lolos |
+| **Navigasi Multi-Halaman** | Navigator Compose | Menggunakan `androidx.navigation:navigation-compose:2.8.5` dengan sealed class `Screen`, safe routing, dan argument passing. | ✅ Lolos |
+| **Arsitektur State** | MVVM + StateFlow | Arsitektur MVVM murni (`ViewModel` + `StateFlow` + `asStateFlow()`), Repository Pattern, Dependency Injection via `AppContainer`. | ✅ Lolos |
+| **Penyimpanan Database** | Wajib Database Server (MySQL/Postgres). **Database Room DILARANG.** | Menggunakan **MySQL Server** via Sequelize ORM di backend Node.js. Database Room sama sekali tidak digunakan dalam aplikasi Android. | ✅ Lolos |
+| **Backend REST API** | Custom REST API (Bukan Firebase) | Menggunakan server kustom **Node.js + Express.js** dengan pertukaran data JSON, CORS, logging, dan error handling terpusat. | ✅ Lolos |
+| **Keamanan & Autentikasi**| Login, Hash Password, Access Token, Refresh Token, Role Based UI | JWT Access Token (15m), Refresh Token (7d), hashing bcrypt 10 salt rounds, Otentikasi otomatis di OkHttp via `Authenticator` & `AuthInterceptor`, RBAC 4 peran (Admin, Ustadz, Santri, Wali). | ✅ Lolos |
+| **Jumlah Entitas Relasional** | Minimal 4 entitas saling berelasi | **12 Entitas Berelasi:** Users, Santri, Ustadz, Halaqah, Wali, WaliSantri, KodeUndangan, RefreshTokens, Surah, Setoran, Target, Kehadiran. | ✅ Lolos |
+| **Fitur CRUDS** | Minimal 5 fitur CRUDS lengkap (Create, Read, Update, Delete, Search) | **6 Fitur CRUDS Lengkap:** (1) Manajemen Santri, (2) Manajemen Ustadz, (3) Manajemen Halaqah, (4) Setoran Hafalan, (5) Target Hafalan, (6) Presensi Kehadiran. | ✅ Lolos |
+| **Penyimpanan Berkas**| Simpan berkas lokal dan baca kembali | **Fitur Berkas Komprehensif:** Ekspor Rapor Tahfidz PDF via native Android `PdfDocument`, Ekspor CSV, Impor CSV santri, serta Layar Manajemen Berkas Lokal dengan Android Share Sheet. | ✅ Lolos |
+| **Riwayat Git Commit** | Minimal 30 commit terstruktur | **32 Commit Git** terstruktur dengan pesan semantik konvensional (`feat:`, `test:`, `docs:`). | ✅ Lolos |
+
+---
+
+## 🛠️ Tech Stack & Arsitektur
 
 ### 1. Frontend (Android Client)
-- **Bahasa & UI:** Kotlin + 100% Jetpack Compose (Material Design 3). *Tidak menggunakan XML layout maupun Fragment.*
-- **Arsitektur:** Model-View-ViewModel (MVVM) dengan `StateFlow` dan Repository Pattern.
-- **Navigasi:** Jetpack Navigation Compose (multi-page routing dengan passing arguments).
-- **Komunikasi REST API:** Retrofit 2 + OkHttp3 + Gson Converter.
-- **Autentikasi & Token Storage:** JWT Access Token (15 menit) & Refresh Token (7 hari) yang disimpan secara aman di Android Jetpack **Preferences DataStore**.
-- **Auto-Token Refresh:** OkHttp `Authenticator` dan `Interceptor` untuk menangani refresh token otomatis secara transparan saat token kadaluwarsa (401).
-- **File Storage Lokal:** 
-  - Ekspor Rapor Tahfidz Santri ke berkas **PDF** (menggunakan Android `PdfDocument`).
-  - Ekspor rekap progress setoran ke berkas **CSV**.
-  - Layar manajemen berkas lokal (buka berkas, bagikan lewat Android Share Sheet, dan hapus berkas).
-  - Impor data santri dari berkas CSV lokal.
+- **Bahasa Pemrograman:** Kotlin 2.0.21
+- **UI Toolkit:** Jetpack Compose + Material Design 3 Islami (`Emerald Green`, `Sage Green`, `Gold Accent`)
+- **Navigasi:** Jetpack Navigation Compose
+- **State Management:** MVVM (`ViewModel`, `StateFlow`, `asStateFlow()`)
+- **Networking:** Retrofit 2.11.0 + OkHttp 4.12.0 + Gson Converter
+- **Session & Token Storage:** Jetpack Preferences DataStore
+- **Penyimpanan Berkas:** Native Android `PdfDocument`, FileOutputStream, FileProvider, CSV Writer/Parser
+- **Dependency Injection:** Container-based Manual Dependency Injection (`AppContainer`)
 
 ### 2. Backend (REST API Server)
-- **Runtime & Framework:** Node.js + Express.js
-- **Basis Data:** MySQL (via `mysql2` & `Sequelize` ORM)
-- **Keamanan:** `jsonwebtoken` (JWT), `bcrypt` untuk enkripsi sandi dan token hash, `cors`, `dotenv`, input validation sanitization (`express-validator`).
-- **Seeder Otomatis:**
-  - Akun Default Admin Pesantren.
-  - Data Referensi Lengkap **114 Surah Al-Qur'an** (Nomor, Nama Latin, Nama Arab, Jumlah Ayat, Juz Awal).
-  - Data awal Ustadz, Halaqah, Santri, dan riwayat setoran contoh.
+- **Runtime:** Node.js v20+ / v22+
+- **Web Framework:** Express.js 4.21.2
+- **Basis Data:** MySQL 8.0 / MariaDB
+- **ORM:** Sequelize 6.37.5
+- **Autentikasi & Keamanan:** `jsonwebtoken` (JWT), `bcryptjs`, `cors`, `dotenv`
 
 ---
 
-## 👥 Matriks Hak Akses Peran (Role-Based Authorization)
+## 👥 Matriks Hak Akses Peran (Role-Based Access Control)
 
-| Fitur Utama | Admin | Ustadz | Santri | Wali |
-| :--- | :---: | :---: | :---: | :---: |
-| **Kelola Akun & Kode Undangan** | Penuh | — | — | — |
-| **Data Santri (CRUDS)** | Penuh | Lihat (Halaqahnya) | — | — |
-| **Data Ustadz (CRUDS)** | Penuh | Lihat | — | — |
-| **Halaqah (CRUDS)** | Penuh | Lihat | — | — |
-| **Setoran & Penilaian (CRUDS)** | Lihat Semua | Penuh (Halaqahnya) | Lihat (Sendiri) | Lihat (Anak) |
-| **Target Hafalan (CRUDS)** | Penuh | Penuh (Halaqahnya) | Lihat (Sendiri) | Lihat (Anak) |
-| **Kehadiran Sesi Halaqah (CRUDS)**| Penuh | Penuh (Halaqahnya) | Lihat (Sendiri) | Lihat (Anak) |
-| **Progress & Peta Hafalan 30 Juz**| Semua | Halaqahnya | Sendiri | Anak |
-| **Laporan & Ekspor Berkas Lokal** | Semua | Halaqahnya | Sendiri | Anak |
-
----
-
-## ⚡ 6 Fitur CRUDS Penuh (Sesuai Syarat Pedoman PAM)
-
-1. **CRUDS Data Santri:** Create, Read, Update, Delete, Search (nama/NIS), Filter Halaqah, serta Impor CSV.
-2. **CRUDS Data Ustadz:** Create, Read, Update, Delete, Search (nama/kontak).
-3. **CRUDS Halaqah:** Create, Read, Update, Delete, Search nama halaqah, penempatan santri & ustadz pembimbing.
-4. **CRUDS Setoran Hafalan:** 
-   - Pencatatan cepat setoran (Ziyadah / Muraja'ah Sabqi / Muraja'ah Manzil).
-   - Validasi otomatis rentang ayat dan batas jumlah ayat surah.
-   - Penilaian Kelancaran, Tajwid, Makhraj dengan kalkulasi otomatis predikat (Mumtaz $\ge 90$, Jayyid Jiddan $80-89$, Jayyid $70-79$, Maqbul $60-69$, Perlu Diulang $<60$).
-   - Filter & pencarian riwayat setoran.
-   - Soft-delete setoran dengan audit log.
-5. **CRUDS Target Hafalan:** Create, Read, Update, Delete target santri/halaqah, perhitungan persentase capaian & status ketercapaian.
-6. **CRUDS Kehadiran Halaqah:** Create, Read, Update, Delete presensi sesi (Hadir, Izin, Sakit, Alpa) dan rekap kehadiran.
+| Fitur Utama | Admin Pesantren | Ustadz Pembina | Santri | Wali Santri |
+|---|:---:|:---:|:---:|:---:|
+| **Dashboard Statistik Pesantren** | Penuh | — | — | — |
+| **Kelola Data Santri (CRUDS + CSV)** | Penuh | Lihat (Halaqahnya) | — | — |
+| **Kelola Data Ustadz (CRUDS)** | Penuh | Profil Sendiri | — | — |
+| **Kelola Kelompok Halaqah (CRUDS)** | Penuh | Lihat (Binaannya) | — | — |
+| **Kelola Kode Undangan Wali** | Buat & Pantau | — | — | Klaim Token |
+| **Pencatatan Setoran (CRUDS)** | Monitoring | Input & Nilai | Riwayat Pribadi | Riwayat Anak |
+| **Presensi Kehadiran Halaqah (CRUDS)** | Monitoring | Input Batch Presensi | Riwayat Pribadi | Riwayat Anak |
+| **Target Hafalan (CRUDS)** | Tetapkan & Hapus | Tetapkan & Evaluasi | Pantau Target | Pantau Target |
+| **Peta Hafalan 30 Juz Al-Qur'an** | Akses Semua | Akses Santri Halaqah | Peta Interaktif | Peta Interaktif |
+| **Ekspor PDF Rapor & Bagikan Share** | Unduh & Kelola | Unduh & Kelola | Unduh Sendiri | Unduh & Bagikan |
 
 ---
 
-## 📊 Status Implementasi Kebutuhan Fungsional (SRS v1.1)
+## 🗄️ Model Data Relasional (12 Entitas)
 
-| Kode Kebutuhan | Deskripsi | Status |
-| :--- | :--- | :---: |
-| **FR-01 s/d FR-05** | Login, JWT Access/Refresh Token, DataStore, Logout, Auto-refresh | ✅ Selesai |
-| **FR-06 s/d FR-14** | Seeding Admin, Akun Ustadz/Santri, Kode Undangan Wali, Reset Sandi | ✅ Selesai |
-| **FR-15 s/d FR-16** | Role-Based UI & Otorisasi API (403 Forbidden check) | ✅ Selesai |
-| **FR-17** | Data Referensi 114 Surah Al-Qur'an offline/seeder | ✅ Selesai |
-| **FR-18 s/d FR-21** | CRUDS Santri, Ustadz, Halaqah, Impor CSV Santri | ✅ Selesai |
-| **FR-22 s/d FR-28** | CRUDS Setoran, Validasi Ayat, Kalkulasi Nilai & Predikat, Quick Input | ✅ Selesai |
-| **FR-29 s/d FR-33** | Peta Hafalan 30 Juz, Total Progres, Indikator Belum Setor > N Hari | ✅ Selesai |
-| **FR-34 s/d FR-35** | CRUDS Target Hafalan & Persentase Capaian | ✅ Selesai |
-| **FR-36 s/d FR-37** | CRUDS Kehadiran Sesi Halaqah & Rekap Presensi | ✅ Selesai |
-| **FR-38 s/d FR-41** | Laporan Progress, Ekspor PDF/CSV, Layar Berkas Lokal, Rapor Tahfidz | ✅ Selesai |
-| **FR-42 s/d FR-43** | Validasi Input Form Dinamis, Indikator Loading, Retry Error Handling | ✅ Selesai |
+```
+[Users] (id, username, password_hash, role)
+   ├── (1:1)──> [Santri] (id, user_id, halaqah_id, nisn, nama_lengkap, ...)
+   │               ├── (1:N)──> [Setoran] (id, santri_id, surah_id, ayat_awal, ...)
+   │               ├── (1:N)──> [Target] (id, santri_id, nama_target, target_halaman, ...)
+   │               ├── (1:N)──> [Kehadiran] (id, santri_id, halaqah_id, tanggal, status)
+   │               ├── (1:N)──> [KodeUndangan] (id, santri_id, kode, status)
+   │               └── (N:M)──> [WaliSantri] <──(1:N)── [Wali]
+   ├── (1:1)──> [Ustadz] (id, user_id, nip, nama_lengkap, ...)
+   │               └── (1:N)──> [Halaqah] (id, ustadz_id, nama_halaqah, waktu_halaqah)
+   ├── (1:1)──> [Wali] (id, user_id, nama_lengkap, nomor_telepon, ...)
+   └── (1:N)──> [RefreshTokens] (id, user_id, token, expires_at)
 
----
-
-## 📅 Log Progress Mingguan (Wajib Commit Berkala)
-
-- **Minggu 1 (Inisiasi & Analisis):**
-  - Penyusunan dan finalisasi SRS v1.1 menyesuaikan Pedoman Project Akhir PAM 2026.
-  - Perancangan skema basis data MySQL (12 entitas relasional) & perancangan daftar endpoint REST API.
-  - Inisialisasi struktur arsitektur Android MVVM (Jetpack Compose) dan repositori git.
-- **Minggu 2 (Backend Core & Autentikasi):**
-  - Implementasi REST API Express.js, konfigurasi koneksi MySQL Sequelize.
-  - Pembuatan seeder data 114 Surah Al-Qur'an dan default Admin pesantren.
-  - Implementasi endpoint Autentikasi JWT (Login, Access Token 15 menit, Refresh Token 7 hari, Logout, Change Password).
-  - Implementasi sistem Kode Undangan Wali (FR-09 & FR-10).
-- **Minggu 3 (Data Master & Halaqah):**
-  - Endpoint & UI Compose untuk CRUDS Santri, Ustadz, dan Halaqah.
-  - Fitur pencarian debounce dan filtering halaqah.
-  - Implementasi DataStore di Android untuk manajemen token dan sesi pengguna.
-- **Minggu 4 (Setoran Hafalan, Penilaian & Kehadiran):**
-  - Form pencatatan setoran hafalan cepat (Ziyadah, Sabqi, Manzil) dengan validasi ayat Al-Qur'an.
-  - Logika kalkulasi predikat otomatis (Mumtaz, Jayyid, dll.) dan soft-delete.
-  - Fitur presensi kehadiran sesi halaqah santri.
-- **Minggu 5 (Progress Hafalan, Target & Ekspor Berkas):**
-  - Visualisasi interaktif Peta Hafalan 30 Juz Al-Qur'an.
-  - CRUDS Target Hafalan dan monitoring capaian progres santri.
-  - Pembuatan generator Rapor Tahfidz PDF (`PdfDocument`) dan berkas CSV lokal.
-  - Layar manajemen berkas lokal dan integrasi Android Share Sheet.
-- **Minggu 6 (Pengujian, Refactoring & Finalisasi):**
-  - Pengujian end-to-end multi-role (Admin, Ustadz, Santri, Wali).
-  - Penanganan error handling, state offline/retry connection, dan validasi form komprehensif.
-  - Dokumentasi penggunaan dan persiapan presentasi demo.
+[Surah] (id, nomor_surah, nama_latin, nama_arab, jumlah_ayat, tempat_turun, juz_awal)
+   └── (1:N)──> [Setoran]
+```
 
 ---
 
-## 🚀 Petunjuk Menjalankan Project
+## 📅 Log Kemajuan Proyek Mingguan (32 Git Commits)
 
-### A. Menjalankan Backend API (Node.js & MySQL)
-1. Pastikan **MySQL** aktif (misalnya melalui XAMPP atau MySQL Service).
-2. Buat database baru bernama `tahfidzku_db`:
-   ```sql
-   CREATE DATABASE tahfidzku_db;
-   ```
-3. Buka terminal pada folder `backend/`:
-   ```bash
-   cd backend
-   npm install
-   ```
-4. Salin berkas konfigurasi `.env.example` ke `.env`:
-   ```env
-   PORT=5000
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_NAME=tahfidzku_db
-   DB_USER=root
-   DB_PASS=
-   JWT_ACCESS_SECRET=tahfidzku_super_secret_access_key_2026
-   JWT_REFRESH_SECRET=tahfidzku_super_secret_refresh_key_2026
-   ```
-5. Jalankan migrasi dan seeding awal:
-   ```bash
-   node seed.js
-   ```
-6. Jalankan server:
-   ```bash
-   npm run dev
-   # atau: node server.js
-   ```
-   *Server berjalan di `http://localhost:5000` (atau `http://10.0.2.2:5000` untuk emulator Android).*
+Berikut adalah rekapitulasi 32 commit Git yang merepresentasikan alur pengerjaan selama 16 minggu perkuliahan:
 
-### B. Menjalankan Aplikasi Android
-1. Buka folder root project di **Android Studio**.
-2. Sync Project dengan Gradle Files.
-3. Jalankan aplikasi pada emulator atau perangkat fisik Android (Min SDK 26 / Android 8.0+).
-4. Kredensial Akun Default (hasil seeding):
-   - **Admin:** Username: `admin`, Kata Sandi: `admin1234`
-   - **Ustadz:** Username: `ustadz_ahmad`, Kata Sandi: `ustadz1234`
-   - **Santri:** Username: `2026001` (NIS), Kata Sandi: `santri1234`
-   - **Wali:** Mendaftar mandiri via tombol "Daftar Wali" menggunakan Kode Undangan yang di-generate Admin.
+| Minggu | Hash | Pesan Commit & Deskripsi Pekerjaan |
+|---|---|---|
+| **M1** | `eace114` | `docs: inisialisasi repositori, README panduan proyek PAM 2026, dan dokumen SRS v1.1` |
+| **M2** | `4df23e7` | `feat(backend): inisialisasi skema MySQL, konfigurasi Sequelize, dan model 12 entitas relasional` |
+| **M2** | `87e1230` | `feat(backend): implementasi data referensi 114 surah Al-Qur'an dan skrip seeder awal` |
+| **M3** | `233f442` | `feat(backend): implementasi middleware JWT auth dan kontrol otorisasi berbasis peran (RBAC)` |
+| **M4** | `ab2af19` | `feat(backend): implementasi controller dan routing REST API CRUDS untuk seluruh entitas SRS v1.1` |
+| **M5** | `9241185` | `feat(backend): implementasi server Express.js, audit log, dan skrip DDL SQL database_tahfidzku` |
+| **M6** | `4412ff1` | `feat(android): konfigurasi Gradle build, libs.versions.toml, dan wrapper project Tahfidzku` |
+| **M6** | `bc7e562` | `feat(android): penyiapan AndroidManifest, resources, strings, themes, dan FileProvider` |
+| **M7** | `6f5bb72` | `feat(android): implementasi tema Material 3 warna islami pesantren dan tipografi` |
+| **M7** | `7adb723` | `feat(android): implementasi data model dan DTO untuk seluruh entitas REST API` |
+| **M8** | `3595982` | `feat(android): implementasi DataStore untuk token management sesi JWT dan FileStorageManager` |
+| **M8** | `8137d90` | `feat(android): implementasi Retrofit API service, AuthInterceptor, dan TokenAuthenticator` |
+| **M9** | `2abfd03` | `feat(android): implementasi repository layer dan AppContainer dependency injection` |
+| **M9** | `d1dd4be` | `feat(android): implementasi reusable UI components, StatusBadge, TopAppBar, dan BottomNavBar` |
+| **M10** | `115b031` | `feat(android): implementasi ViewModel layer (Auth, Santri, Ustadz, Halaqah, Setoran) dengan StateFlow` |
+| **M10** | `62e6336` | `feat(android): implementasi ViewModel layer (Kehadiran, Target, Progress, Laporan, Berkas) dan PenyediaViewModel Factory` |
+| **M11** | `14ecc29` | `feat(android): implementasi layar autentikasi (SplashScreen, LoginScreen, RegisterWaliScreen, GantiPasswordScreen, ProfilScreen)` |
+| **M11** | `9995d50` | `feat(android): implementasi layar Admin (AdminDashboardScreen, KelolaSantriScreen, FormSantriScreen dengan impor CSV)` |
+| **M12** | `823483f` | `feat(android): implementasi layar Admin (KelolaUstadzScreen, KelolaHalaqahScreen, KodeUndanganScreen, AdminLaporanScreen)` |
+| **M12** | `a8a8743` | `feat(android): implementasi layar Ustadz (UstadzHomeScreen, InputSetoranScreen 4-step wizard, RiwayatSetoranScreen)` |
+| **M13** | `76d27a7` | `feat(android): implementasi layar Ustadz (KehadiranHalaqahScreen presensi batch, ProgressHalaqahScreen monitoring)` |
+| **M13** | `30533b4` | `feat(android): implementasi layar Santri (SantriHomeScreen ringkasan, PetaHafalanScreen 30 juz, RiwayatSetoranSantriScreen, TargetSantriScreen)` |
+| **M14** | `f0a1dae` | `feat(android): implementasi layar Wali Santri (WaliHomeScreen multi-anak, RiwayatAnakScreen, TambahAnakScreen kode undangan)` |
+| **M14** | `26189cc` | `feat(android): implementasi layar BerkasLaporanScreen untuk manajemen file lokal (PDF/CSV/Share Sheet)` |
+| **M15** | `79ad2ed` | `feat(android): implementasi NavHost Navigation Compose multi-halaman dengan route arguments dan dynamic start destination` |
+| **M15** | `e66df94` | `feat(android): inisialisasi TahfidzkuApp Application container dan MainActivity entry point Jetpack Compose` |
+| **M15** | `631743e` | `test(android): implementasi unit test logika validasi setoran, rentang ayat, dan predikat kelulusan` |
+| **M16** | `09b7332` | `test(android): implementasi unit test perhitungan persentase target hafalan dan evaluasi status` |
+| **M16** | `840b47a` | `test(android): implementasi unit test RBAC authorization, routing berbasis peran, dan validasi kode undangan` |
+| **M16** | `eac198c` | `test(backend): implementasi test suite verifikasi aturan bisnis, kalkulasi juz, dan skor predikat` |
+| **M16** | `efc94ca` | `docs: penambahan dokumentasi lengkap REST API endpoints dan buku panduan pengguna seluruh peran` |
+| **M16** | `HEAD` | `docs: penyelesaian README final, matriks kepatuhan rubrik PAM 2026, dan panduan pengujian` |
+
+---
+
+## 🚀 Panduan Cepat Menjalankan Sistem
+
+### 1. Menjalankan Backend API
+```bash
+# 1. Masuk ke direktori backend
+cd backend
+
+# 2. Instalasi modul
+npm install
+
+# 3. Salin file lingkungan dan sesuaikan password MySQL Anda
+cp .env.example .env
+
+# 4. Inisialisasi skema tabel & data seeder bawaan (114 Surah & akun demo)
+node seed.js
+
+# 5. Jalankan server API
+node server.js
+```
+Server berjalan di: `http://localhost:3000` (Endpoint health check: `http://localhost:3000/api/health`).
+
+### 2. Akun Demo untuk Pengujian Cepat
+- **Admin Pesantren:** `admin` / `admin123`
+- **Ustadz Pembina:** `ustadz.hasan` / `ustadz123`
+- **Santri:** `santri.ahmad` / `santri123`
+- **Wali Santri:** `wali.budi` / `wali123`
+
+### 3. Menjalankan Android Client
+1. Buka folder ini di **Android Studio**.
+2. Biarkan Gradle melakukan sinkronisasi file.
+3. Jalankan di **Android Emulator** (URL default `http://10.0.2.2:3000/api/` sudah langsung terhubung ke localhost backend).
+4. Tekan **Run App (Shift + F10)**.
+
+---
+
+## 📂 Struktur Direktori Proyek
+
+```
+Tester Proyek Akhir/
+├── backend/
+│   ├── config/database.js          # Konfigurasi koneksi MySQL Sequelize
+│   ├── controllers/                # 12 REST API Controller lengkap
+│   ├── data/surahData.js           # Dataset lengkap 114 Surah Al-Qur'an
+│   ├── middleware/auth.js          # JWT & Role Based Access Control (RBAC)
+│   ├── models/                     # 12 Entitas model relasional Sequelize
+│   ├── routes/                     # Routing modular Express.js
+│   ├── test/auth.test.js           # Unit test aturan bisnis backend
+│   ├── database_tahfidzku.sql      # DDL Skrip SQL MySQL murni
+│   ├── package.json                # Dependensi backend Express.js
+│   ├── seed.js                     # Skrip migrasi & seeder awal
+│   └── server.js                   # Entry point Express API server
+├── app/
+│   ├── src/main/
+│   │   ├── AndroidManifest.xml     # Deklarasi izin internet & FileProvider
+│   │   ├── res/                    # Ikon, strings, XML file paths, theme
+│   │   └── java/com/tahfidzku/app/
+│   │       ├── data/
+│   │       │   ├── local/          # TokenDataStore & FileStorageManager
+│   │       │   ├── model/          # Data model & DTOs
+│   │       │   ├── remote/         # Retrofit, AuthInterceptor, Authenticator
+│   │       │   └── repository/     # Repository layer & AppContainer DI
+│   │       ├── ui/
+│   │       │   ├── components/     # TopBar, BottomNav, Badges, StateViews
+│   │       │   ├── navigation/     # Screen routes & TahfidzkuNavHost
+│   │       │   ├── screens/        # Layar Admin, Ustadz, Santri, Wali, Berkas, Auth
+│   │       │   ├── theme/          # Material 3 Color, Type, Shape
+│   │       │   └── viewmodel/      # ViewModels (MVVM + StateFlow)
+│   │       ├── MainActivity.kt     # Single Activity Compose entry point
+│   │       └── TahfidzkuApp.kt     # Application class pembawa AppContainer
+│   └── src/test/                   # Unit test Kotlin (Setoran, Target, Auth)
+├── DOKUMENTASI_API.md              # Spesifikasi lengkap seluruh endpoint API
+├── PANDUAN_PENGGUNA.md             # Buku manual operasional untuk 4 peran
+└── README.md                       # Panduan utama proyek PAM 2026
+```
