@@ -1,0 +1,42 @@
+const jwt = require('jsonwebtoken');
+require('dotenv').config();
+
+const verifyToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({
+      success: false,
+      message: 'Akses ditolak: Token otentikasi tidak ditemukan'
+    });
+  }
+
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET || 'tahfidzku_super_secret_access_key_2026');
+    req.user = decoded; // { id, username, role, nama_tampil }
+    next();
+  } catch (err) {
+    return res.status(401).json({
+      success: false,
+      message: 'Token tidak valid atau telah kedaluwarsa',
+      expired: err.name === 'TokenExpiredError'
+    });
+  }
+};
+
+const requireRole = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses ditolak: Anda tidak memiliki izin untuk fitur ini'
+      });
+    }
+    next();
+  };
+};
+
+module.exports = {
+  verifyToken,
+  requireRole
+};
