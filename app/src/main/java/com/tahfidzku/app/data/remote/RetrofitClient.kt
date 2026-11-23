@@ -9,8 +9,8 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    // Default 10.0.2.2:5000 untuk Android Emulator, atau sesuaikan dengan IP laptop untuk perangkat fisik
-    var BASE_URL = "http://10.0.2.2:5000/"
+    // Default IP laptop untuk HP fisik (atau http://10.0.2.2:5000/ untuk Android Emulator)
+    var BASE_URL = "http://192.168.110.76:5000/"
 
     fun createService(tokenDataStore: TokenDataStore): TahfidzkuApiService {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
