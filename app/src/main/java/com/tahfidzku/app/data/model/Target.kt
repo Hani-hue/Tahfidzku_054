@@ -1,0 +1,28 @@
+package com.tahfidzku.app.data.model
+
+import com.google.gson.annotations.SerializedName
+
+data class TargetHafalan(
+    @SerializedName("id") val id: Int,
+    @SerializedName("tipe") val tipe: String, // SANTRI, HALAQAH
+    @SerializedName("subjek_id") val subjekId: Int,
+    @SerializedName("periode_mulai") val periodeMulai: String,
+    @SerializedName("periode_akhir") val periodeAkhir: String,
+    @SerializedName("target_ayat") val targetAyat: Int,
+    @SerializedName("target_halaman") val targetHalaman: Int,
+    @SerializedName("target_juz") val targetJuz: Float,
+    @SerializedName("subjek_nama") val subjekNama: String?,
+    @SerializedName("capaian_ayat") val capaianAyat: Int,
+    @SerializedName("persentase_capaian") val persentaseCapaian: Int,
+    @SerializedName("status_capaian") val statusCapaian: String // Tercapai, Sesuai Jalur, Tertinggal
+)
+
+data class CreateTargetRequest(
+    @SerializedName("tipe") val tipe: String,
+    @SerializedName("subjek_id") val subjekId: Int,
+    @SerializedName("periode_mulai") val periodeMulai: String,
+    @SerializedName("periode_akhir") val periodeAkhir: String,
+    @SerializedName("target_ayat") val targetAyat: Int,
+    @SerializedName("target_halaman") val targetHalaman: Int,
+    @SerializedName("target_juz") val targetJuz: Float
+)
