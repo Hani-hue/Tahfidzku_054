@@ -1,4 +1,7 @@
 const bcrypt = require('bcrypt');
+const mysql = require('mysql2/promise');
+require('dotenv').config();
+
 const {
   sequelize,
   User,
@@ -15,8 +18,27 @@ const {
 } = require('./models');
 const surahList = require('./data/surahData');
 
+async function ensureDatabaseExists() {
+  const dbName = process.env.DB_NAME || 'tahfidzku_db';
+  const host = process.env.DB_HOST || '127.0.0.1';
+  const port = process.env.DB_PORT || 3306;
+  const user = process.env.DB_USER || 'root';
+  const password = process.env.DB_PASS || '';
+
+  try {
+    const connection = await mysql.createConnection({ host, port, user, password });
+    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
+    await connection.end();
+    console.log(`✅ Basis data '${dbName}' siap digunakan.`);
+  } catch (err) {
+    console.warn(`⚠️ Peringatan saat membuat database '${dbName}':`, err.message);
+  }
+}
+
 async function seedDatabase() {
   try {
+    await ensureDatabaseExists();
+
     console.log('🔄 Menghubungkan ke basis data MySQL...');
     await sequelize.authenticate();
     console.log('✅ Koneksi MySQL berhasil.');
