@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,6 +36,7 @@ fun AdminLaporanScreen(
     val listState by viewModel.listState.collectAsState()
     val exportState by viewModel.exportState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    var searchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.loadLaporan()
@@ -79,12 +82,13 @@ fun AdminLaporanScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Header Baris dengan Tombol Berkas Lokal yang Responsif
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Rekap Progress Santri",
                         style = MaterialTheme.typography.titleMedium,
@@ -97,15 +101,48 @@ fun AdminLaporanScreen(
                     )
                 }
 
-                Button(
+                Spacer(Modifier.width(8.dp))
+
+                FilledTonalButton(
                     onClick = onNavigateToBerkas,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = PrimaryGreen.copy(alpha = 0.12f),
+                        contentColor = PrimaryGreen
+                    ),
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Berkas Lokal", fontSize = 12.sp)
+                    Text("Berkas Lokal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+
+            // Fitur Pencarian Real-Time (Nama Santri / NIS / Halaqah)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Cari santri berdasarkan nama / NIS / halaqah...") },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = "Cari", tint = TextMuted)
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotBlank()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Hapus", tint = TextMuted)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PrimaryGreen,
+                    focusedLabelColor = PrimaryGreen,
+                    unfocusedContainerColor = SurfaceWhite,
+                    focusedContainerColor = SurfaceWhite
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
 
             when (val state = listState) {
                 is LaporanListUiState.Loading -> LoadingView()
@@ -114,14 +151,22 @@ fun AdminLaporanScreen(
                     onRetry = { viewModel.loadLaporan() }
                 )
                 is LaporanListUiState.Success -> {
+                    val filteredList = state.list.filter { item ->
+                        item.nama.contains(searchQuery.trim(), ignoreCase = true) ||
+                        item.nis.contains(searchQuery.trim(), ignoreCase = true) ||
+                        item.halaqah.contains(searchQuery.trim(), ignoreCase = true)
+                    }
+
                     if (state.list.isEmpty()) {
                         EmptyView("Belum ada data laporan.")
+                    } else if (filteredList.isEmpty()) {
+                        EmptyView("Tidak ditemukan santri dengan kata kunci \"$searchQuery\".")
                     } else {
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(state.list) { item ->
+                            items(filteredList) { item ->
                                 LaporanItemCard(
                                     item = item,
                                     onExportPdf = { viewModel.exportRaporPdf(item) },

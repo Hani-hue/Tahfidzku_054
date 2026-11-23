@@ -1,13 +1,18 @@
 package com.tahfidzku.app.ui.screens.admin
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -20,6 +25,8 @@ import com.tahfidzku.app.ui.theme.PrimaryGreen
 import com.tahfidzku.app.ui.theme.StatusError
 import com.tahfidzku.app.ui.theme.SurfaceWhite
 import com.tahfidzku.app.ui.viewmodel.*
+import java.util.Calendar
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,6 +36,7 @@ fun FormSantriScreen(
     halaqahViewModel: HalaqahViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val isEdit = santriId != null
     val santriListState by santriViewModel.listState.collectAsState()
     val halaqahListState by halaqahViewModel.listState.collectAsState()
@@ -44,7 +52,33 @@ fun FormSantriScreen(
 
     var errorNis by remember { mutableStateOf<String?>(null) }
     var errorNama by remember { mutableStateOf<String?>(null) }
+    var errorAngkatan by remember { mutableStateOf<String?>(null) }
+    var errorTanggalLahir by remember { mutableStateOf<String?>(null) }
+    var errorHalaqah by remember { mutableStateOf<String?>(null) }
+    var errorNamaWali by remember { mutableStateOf<String?>(null) }
+    var errorKontakWali by remember { mutableStateOf<String?>(null) }
+
     var halaqahExpanded by remember { mutableStateOf(false) }
+
+    // DatePickerDialog Interaktif
+    val calendar = Calendar.getInstance()
+    val datePickerDialog = remember {
+        val initialYear = if (tanggalLahir.length >= 4) tanggalLahir.substring(0, 4).toIntOrNull() ?: 2012 else 2012
+        val initialMonth = if (tanggalLahir.length >= 7) (tanggalLahir.substring(5, 7).toIntOrNull() ?: 1) - 1 else 0
+        val initialDay = if (tanggalLahir.length >= 10) tanggalLahir.substring(8, 10).toIntOrNull() ?: 1 else 1
+
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val formatted = String.format(Locale.getDefault(), "%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                tanggalLahir = formatted
+                errorTanggalLahir = null
+            },
+            initialYear,
+            initialMonth,
+            initialDay
+        )
+    }
 
     LaunchedEffect(santriId, santriListState) {
         if (isEdit && santriListState is SantriListUiState.Success) {
@@ -94,11 +128,18 @@ fun FormSantriScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Text(
+                        text = "Data Pokok Santri (Wajib Terisi Semua)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
+                    )
+
                     AppTextField(
                         value = nis,
                         onValueChange = {
                             nis = it
-                            errorNis = if (it.isBlank()) "NIS tidak boleh kosong" else null
+                            errorNis = if (it.isBlank()) "NIS tidak boleh kosong *" else null
                         },
                         label = "NIS (Nomor Induk Santri) *",
                         error = errorNis,
@@ -109,7 +150,7 @@ fun FormSantriScreen(
                         value = nama,
                         onValueChange = {
                             nama = it
-                            errorNama = if (it.isBlank()) "Nama lengkap wajib diisi" else null
+                            errorNama = if (it.isBlank()) "Nama lengkap wajib diisi *" else null
                         },
                         label = "Nama Lengkap Santri *",
                         error = errorNama
@@ -117,79 +158,118 @@ fun FormSantriScreen(
 
                     AppTextField(
                         value = angkatan,
-                        onValueChange = { angkatan = it },
-                        label = "Angkatan / Kelas"
+                        onValueChange = {
+                            angkatan = it
+                            errorAngkatan = if (it.isBlank()) "Angkatan / kelas wajib diisi *" else null
+                        },
+                        label = "Angkatan / Kelas *",
+                        placeholder = "2026",
+                        error = errorAngkatan
                     )
 
-                    AppTextField(
-                        value = tanggalLahir,
-                        onValueChange = { tanggalLahir = it },
-                        label = "Tanggal Lahir (YYYY-MM-DD)",
-                        placeholder = "2010-05-15"
-                    )
+                    // Kolom Pemilih Tanggal Lahir dengan Dialog Kalender
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        AppTextField(
+                            value = tanggalLahir,
+                            onValueChange = { tanggalLahir = it },
+                            label = "Tanggal Lahir (Pilih dari Kalender) *",
+                            placeholder = "Klik ikon kalender untuk memilih",
+                            error = errorTanggalLahir,
+                            trailingIcon = {
+                                IconButton(onClick = { datePickerDialog.show() }) {
+                                    Icon(
+                                        Icons.Default.CalendarMonth,
+                                        contentDescription = "Pilih Tanggal Lahir",
+                                        tint = PrimaryGreen
+                                    )
+                                }
+                            }
+                        )
+                        // Klik overlay pada field agar langsung membuka kalender
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable { datePickerDialog.show() }
+                        )
+                    }
 
-                    // Dropdown Pilihan Halaqah
+                    // Dropdown Pilihan Halaqah (Wajib Dipilih)
                     val halaqahList = if (halaqahListState is HalaqahListUiState.Success) {
                         (halaqahListState as HalaqahListUiState.Success).list
                     } else emptyList()
 
-                    val selectedHalaqahNama = halaqahList.find { it.id == halaqahId }?.nama ?: "Pilih Halaqah (Opsional)"
+                    val selectedHalaqahNama = halaqahList.find { it.id == halaqahId }?.nama ?: "Pilih Halaqah Pembimbing *"
 
-                    ExposedDropdownMenuBox(
-                        expanded = halaqahExpanded,
-                        onExpandedChange = { halaqahExpanded = !halaqahExpanded }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedHalaqahNama,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Penempatan Halaqah") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = halaqahExpanded) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(
+                    Column {
+                        ExposedDropdownMenuBox(
                             expanded = halaqahExpanded,
-                            onDismissRequest = { halaqahExpanded = false }
+                            onExpandedChange = { halaqahExpanded = !halaqahExpanded }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("- Belum Ditentukan -") },
-                                onClick = {
-                                    halaqahId = null
-                                    halaqahExpanded = false
-                                }
+                            OutlinedTextField(
+                                value = selectedHalaqahNama,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Penempatan Halaqah *") },
+                                isError = errorHalaqah != null,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = halaqahExpanded) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             )
-                            halaqahList.forEach { h ->
-                                DropdownMenuItem(
-                                    text = { Text(h.nama) },
-                                    onClick = {
-                                        halaqahId = h.id
-                                        halaqahExpanded = false
-                                    }
-                                )
+                            ExposedDropdownMenu(
+                                expanded = halaqahExpanded,
+                                onDismissRequest = { halaqahExpanded = false }
+                            ) {
+                                halaqahList.forEach { h ->
+                                    DropdownMenuItem(
+                                        text = { Text(h.nama) },
+                                        onClick = {
+                                            halaqahId = h.id
+                                            errorHalaqah = null
+                                            halaqahExpanded = false
+                                        }
+                                    )
+                                }
                             }
+                        }
+                        if (errorHalaqah != null) {
+                            Text(
+                                text = errorHalaqah!!,
+                                color = StatusError,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                            )
                         }
                     }
 
                     HorizontalDivider()
 
                     Text(
-                        text = "Data Kontak Wali",
+                        text = "Data Kontak Wali (Wajib Terisi Semua)",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
                     )
 
                     AppTextField(
                         value = namaWali,
-                        onValueChange = { namaWali = it },
-                        label = "Nama Orang Tua / Wali"
+                        onValueChange = {
+                            namaWali = it
+                            errorNamaWali = if (it.isBlank()) "Nama orang tua / wali wajib diisi *" else null
+                        },
+                        label = "Nama Orang Tua / Wali *",
+                        error = errorNamaWali
                     )
 
                     AppTextField(
                         value = kontakWali,
-                        onValueChange = { kontakWali = it },
-                        label = "Nomor Kontak / WhatsApp Wali",
+                        onValueChange = {
+                            kontakWali = it
+                            errorKontakWali = if (it.isBlank()) "Nomor kontak / WhatsApp wali wajib diisi *" else null
+                        },
+                        label = "Nomor Kontak / WhatsApp Wali *",
+                        placeholder = "081234567890",
+                        error = errorKontakWali,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                     )
 
@@ -205,21 +285,45 @@ fun FormSantriScreen(
 
                     Button(
                         onClick = {
+                            var valid = true
+
                             if (nis.isBlank()) {
-                                errorNis = "NIS tidak boleh kosong"
-                                return@Button
+                                errorNis = "NIS wajib diisi"
+                                valid = false
                             }
                             if (nama.isBlank()) {
                                 errorNama = "Nama lengkap wajib diisi"
-                                return@Button
+                                valid = false
                             }
+                            if (angkatan.isBlank()) {
+                                errorAngkatan = "Angkatan / kelas wajib diisi"
+                                valid = false
+                            }
+                            if (tanggalLahir.isBlank()) {
+                                errorTanggalLahir = "Tanggal lahir wajib dipilih"
+                                valid = false
+                            }
+                            if (halaqahId == null) {
+                                errorHalaqah = "Halaqah pembimbing wajib dipilih"
+                                valid = false
+                            }
+                            if (namaWali.isBlank()) {
+                                errorNamaWali = "Nama orang tua / wali wajib diisi"
+                                valid = false
+                            }
+                            if (kontakWali.isBlank()) {
+                                errorKontakWali = "Nomor kontak wali wajib diisi"
+                                valid = false
+                            }
+
+                            if (!valid) return@Button
 
                             if (isEdit) {
                                 santriViewModel.updateSantri(
                                     id = santriId!!,
                                     request = UpdateSantriRequest(
                                         namaLengkap = nama.trim(),
-                                        tanggalLahir = tanggalLahir.ifBlank { null },
+                                        tanggalLahir = tanggalLahir.trim(),
                                         angkatan = angkatan.trim(),
                                         halaqahId = halaqahId,
                                         namaWali = namaWali.trim(),
@@ -231,7 +335,7 @@ fun FormSantriScreen(
                                     CreateSantriRequest(
                                         nis = nis.trim(),
                                         namaLengkap = nama.trim(),
-                                        tanggalLahir = tanggalLahir.ifBlank { null },
+                                        tanggalLahir = tanggalLahir.trim(),
                                         angkatan = angkatan.trim(),
                                         halaqahId = halaqahId,
                                         namaWali = namaWali.trim(),

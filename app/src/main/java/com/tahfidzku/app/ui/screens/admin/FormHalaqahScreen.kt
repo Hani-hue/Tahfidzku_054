@@ -37,6 +37,10 @@ fun FormHalaqahScreen(
     var tahunAjaran by remember { mutableStateOf("2026/2027") }
 
     var errorNama by remember { mutableStateOf<String?>(null) }
+    var errorUstadz by remember { mutableStateOf<String?>(null) }
+    var errorJadwal by remember { mutableStateOf<String?>(null) }
+    var errorTahunAjaran by remember { mutableStateOf<String?>(null) }
+
     var ustadzExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(halaqahId, halaqahListState) {
@@ -84,71 +88,93 @@ fun FormHalaqahScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Text(
+                        text = "Data Halaqah (Wajib Terisi Semua)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
+                    )
+
                     AppTextField(
                         value = nama,
                         onValueChange = {
                             nama = it
-                            errorNama = if (it.isBlank()) "Nama halaqah wajib diisi" else null
+                            errorNama = if (it.isBlank()) "Nama halaqah wajib diisi *" else null
                         },
                         label = "Nama Halaqah *",
+                        placeholder = "Contoh: Halaqah Abu Bakar",
                         error = errorNama
                     )
 
-                    // Dropdown Pilihan Ustadz
+                    // Dropdown Pilihan Ustadz (Wajib Dipilih)
                     val ustadzList = if (ustadzListState is UstadzListUiState.Success) {
                         (ustadzListState as UstadzListUiState.Success).list
                     } else emptyList()
 
-                    val selectedUstadzNama = ustadzList.find { it.id == ustadzId }?.namaLengkap ?: "Pilih Ustadz Pembimbing"
+                    val selectedUstadzNama = ustadzList.find { it.id == ustadzId }?.namaLengkap ?: "Pilih Ustadz Pembimbing *"
 
-                    ExposedDropdownMenuBox(
-                        expanded = ustadzExpanded,
-                        onExpandedChange = { ustadzExpanded = !ustadzExpanded }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedUstadzNama,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Ustadz Pembimbing") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ustadzExpanded) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(
+                    Column {
+                        ExposedDropdownMenuBox(
                             expanded = ustadzExpanded,
-                            onDismissRequest = { ustadzExpanded = false }
+                            onExpandedChange = { ustadzExpanded = !ustadzExpanded }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("- Belum Ditentukan -") },
-                                onClick = {
-                                    ustadzId = null
-                                    ustadzExpanded = false
-                                }
+                            OutlinedTextField(
+                                value = selectedUstadzNama,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Ustadz Pembimbing *") },
+                                isError = errorUstadz != null,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ustadzExpanded) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             )
-                            ustadzList.forEach { u ->
-                                DropdownMenuItem(
-                                    text = { Text(u.namaLengkap) },
-                                    onClick = {
-                                        ustadzId = u.id
-                                        ustadzExpanded = false
-                                    }
-                                )
+                            ExposedDropdownMenu(
+                                expanded = ustadzExpanded,
+                                onDismissRequest = { ustadzExpanded = false }
+                            ) {
+                                ustadzList.forEach { u ->
+                                    DropdownMenuItem(
+                                        text = { Text(u.namaLengkap) },
+                                        onClick = {
+                                            ustadzId = u.id
+                                            errorUstadz = null
+                                            ustadzExpanded = false
+                                        }
+                                    )
+                                }
                             }
+                        }
+                        if (errorUstadz != null) {
+                            Text(
+                                text = errorUstadz!!,
+                                color = StatusError,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                            )
                         }
                     }
 
                     AppTextField(
                         value = jadwal,
-                        onValueChange = { jadwal = it },
-                        label = "Jadwal Setoran Halaqah",
-                        placeholder = "Ba'da Subuh & Ba'da Maghrib"
+                        onValueChange = {
+                            jadwal = it
+                            errorJadwal = if (it.isBlank()) "Jadwal halaqah wajib diisi *" else null
+                        },
+                        label = "Jadwal Setoran Halaqah *",
+                        placeholder = "Ba'da Subuh & Ba'da Maghrib",
+                        error = errorJadwal
                     )
 
                     AppTextField(
                         value = tahunAjaran,
-                        onValueChange = { tahunAjaran = it },
-                        label = "Tahun Ajaran"
+                        onValueChange = {
+                            tahunAjaran = it
+                            errorTahunAjaran = if (it.isBlank()) "Tahun ajaran wajib diisi *" else null
+                        },
+                        label = "Tahun Ajaran *",
+                        placeholder = "2026/2027",
+                        error = errorTahunAjaran
                     )
 
                     if (formState is FormActionUiState.Error) {
@@ -163,15 +189,30 @@ fun FormHalaqahScreen(
 
                     Button(
                         onClick = {
+                            var valid = true
                             if (nama.isBlank()) {
                                 errorNama = "Nama halaqah wajib diisi"
-                                return@Button
+                                valid = false
                             }
+                            if (ustadzId == null) {
+                                errorUstadz = "Ustadz pembimbing wajib dipilih"
+                                valid = false
+                            }
+                            if (jadwal.isBlank()) {
+                                errorJadwal = "Jadwal halaqah wajib diisi"
+                                valid = false
+                            }
+                            if (tahunAjaran.isBlank()) {
+                                errorTahunAjaran = "Tahun ajaran wajib diisi"
+                                valid = false
+                            }
+
+                            if (!valid) return@Button
 
                             val req = CreateHalaqahRequest(
                                 nama = nama.trim(),
                                 ustadzId = ustadzId,
-                                jadwal = jadwal.ifBlank { null },
+                                jadwal = jadwal.trim(),
                                 tahunAjaran = tahunAjaran.trim()
                             )
                             if (isEdit) {

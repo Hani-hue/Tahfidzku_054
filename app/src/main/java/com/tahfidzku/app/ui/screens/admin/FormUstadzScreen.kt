@@ -40,7 +40,9 @@ fun FormUstadzScreen(
     var password by remember { mutableStateOf("") }
 
     var errorNama by remember { mutableStateOf<String?>(null) }
+    var errorKontak by remember { mutableStateOf<String?>(null) }
     var errorUsername by remember { mutableStateOf<String?>(null) }
+    var errorPassword by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(ustadzId, ustadzListState) {
         if (isEdit && ustadzListState is UstadzListUiState.Success) {
@@ -98,8 +100,13 @@ fun FormUstadzScreen(
 
                     AppTextField(
                         value = kontak,
-                        onValueChange = { kontak = it },
-                        label = "Nomor Telepon / WhatsApp",
+                        onValueChange = {
+                            kontak = it
+                            errorKontak = if (it.isBlank()) "Nomor kontak / WhatsApp wajib diisi *" else null
+                        },
+                        label = "Nomor Telepon / WhatsApp *",
+                        placeholder = "081234567890",
+                        error = errorKontak,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                     )
 
@@ -108,7 +115,7 @@ fun FormUstadzScreen(
                             value = username,
                             onValueChange = {
                                 username = it
-                                errorUsername = if (it.isBlank()) "Username wajib diisi" else null
+                                errorUsername = if (it.isBlank()) "Username wajib diisi *" else null
                             },
                             label = "Username Akun Login *",
                             error = errorUsername
@@ -116,8 +123,13 @@ fun FormUstadzScreen(
 
                         AppTextField(
                             value = password,
-                            onValueChange = { password = it },
-                            label = "Kata Sandi Sementara (Default: ustadz1234)",
+                            onValueChange = {
+                                password = it
+                                errorPassword = if (it.isBlank()) "Kata sandi wajib diisi *" else null
+                            },
+                            label = "Kata Sandi Akun *",
+                            placeholder = "Minimal 6 karakter",
+                            error = errorPassword,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                         )
@@ -135,14 +147,25 @@ fun FormUstadzScreen(
 
                     Button(
                         onClick = {
+                            var valid = true
                             if (nama.isBlank()) {
                                 errorNama = "Nama lengkap wajib diisi"
-                                return@Button
+                                valid = false
+                            }
+                            if (kontak.isBlank()) {
+                                errorKontak = "Nomor kontak wajib diisi"
+                                valid = false
                             }
                             if (!isEdit && username.isBlank()) {
                                 errorUsername = "Username wajib diisi"
-                                return@Button
+                                valid = false
                             }
+                            if (!isEdit && password.isBlank()) {
+                                errorPassword = "Kata sandi wajib diisi"
+                                valid = false
+                            }
+
+                            if (!valid) return@Button
 
                             if (isEdit) {
                                 viewModel.updateUstadz(
