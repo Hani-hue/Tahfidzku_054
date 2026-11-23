@@ -113,7 +113,7 @@ fun FormHalaqahScreen(
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ustadzExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         )
                         ExposedDropdownMenu(
                             expanded = ustadzExpanded,

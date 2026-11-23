@@ -147,7 +147,7 @@ fun FormSantriScreen(
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = halaqahExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         )
                         ExposedDropdownMenu(
                             expanded = halaqahExpanded,

@@ -9,10 +9,10 @@ data class LaporanSantri(
     @SerializedName("angkatan") val angkatan: String?,
     @SerializedName("halaqah") val halaqah: String,
     @SerializedName("ustadz_pembimbing") val ustadzPembimbing: String,
-    @SerializedName("total_ayat_ziyadah") val totalAyatZiyadah: Int,
-    @SerializedName("estimasi_juz") val estimasiJuz: Float,
-    @SerializedName("rata_rata_nilai") val rataRataNilai: Float,
-    @SerializedName("total_setoran") val totalSetoran: Int,
+    @SerializedName("total_ayat_ziyadah") val total_ayat_ziyadah: Int,
+    @SerializedName("estimasi_juz") val estimasi_juz: Float,
+    @SerializedName("rata_rata_nilai") val rata_rata_nilai: Float,
+    @SerializedName("total_setoran") val total_setoran: Int,
     @SerializedName("kehadiran") val kehadiran: RekapPresensiLaporan,
     @SerializedName("catatan_ustadz") val catatanUstadz: String
 )

@@ -102,10 +102,10 @@ class FileStorageManager(private val context: Context) {
         canvas.drawRect(40f, y, 555f, y + 65f, paintBox)
         val boxY = y + 25f
         canvas.drawText("Total Ziyadah Lulus", 60f, boxY, paintSub.apply { textAlign = Paint.Align.LEFT })
-        canvas.drawText("${laporan.total_ayat_ziyadah} Ayat (~${laporan.estimasi_juz} Juz)", 60f, boxY + 20f, paintHeader)
+        canvas.drawText("${laporan.totalAyatZiyadah} Ayat (~${laporan.estimasiJuz} Juz)", 60f, boxY + 20f, paintHeader)
 
         canvas.drawText("Nilai Rata-Rata", 240f, boxY, paintSub)
-        canvas.drawText("${laporan.rata_rata_nilai} / 100", 240f, boxY + 20f, paintHeader)
+        canvas.drawText("${laporan.rataRataNilai} / 100", 240f, boxY + 20f, paintHeader)
 
         canvas.drawText("Kehadiran Halaqah", 400f, boxY, paintSub)
         val totalHadir = laporan.kehadiran.hadir

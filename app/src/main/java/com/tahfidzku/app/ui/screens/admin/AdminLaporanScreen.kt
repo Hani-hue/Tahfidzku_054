@@ -169,7 +169,7 @@ fun LaporanItemCard(
                         color = TextMuted
                     )
                 }
-                StatusBadge(status = "${item.rata_rata_nilai} / 100")
+                StatusBadge(status = "${item.rataRataNilai} / 100")
             }
 
             HorizontalDivider()
@@ -180,11 +180,11 @@ fun LaporanItemCard(
             ) {
                 Column {
                     Text("Total Ziyadah", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                    Text("${item.total_ayat_ziyadah} Ayat (~${item.estimasi_juz} Juz)", fontWeight = FontWeight.Bold, color = PrimaryGreen)
+                    Text("${item.totalAyatZiyadah} Ayat (~${item.estimasiJuz} Juz)", fontWeight = FontWeight.Bold, color = PrimaryGreen)
                 }
                 Column {
                     Text("Total Setoran", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                    Text("${item.total_setoran} Kali", fontWeight = FontWeight.Bold)
+                    Text("${item.totalSetoran} Kali", fontWeight = FontWeight.Bold)
                 }
                 Column {
                     Text("Presensi Hadir", style = MaterialTheme.typography.labelSmall, color = TextMuted)
