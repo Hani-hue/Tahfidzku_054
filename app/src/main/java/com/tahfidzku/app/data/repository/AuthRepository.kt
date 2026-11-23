@@ -1,0 +1,84 @@
+package com.tahfidzku.app.data.repository
+
+import com.tahfidzku.app.data.local.TokenDataStore
+import com.tahfidzku.app.data.local.UserSession
+import com.tahfidzku.app.data.model.*
+import com.tahfidzku.app.data.remote.TahfidzkuApiService
+import kotlinx.coroutines.flow.Flow
+
+interface AuthRepository {
+    val sessionStream: Flow<UserSession>
+    suspend fun login(request: LoginRequest): Result<User>
+    suspend fun registerWali(request: RegisterWaliRequest): Result<User>
+    suspend fun logout(): Result<Unit>
+    suspend fun changePassword(request: ChangePasswordRequest): Result<Unit>
+}
+
+class NetworkAuthRepository(
+    private val apiService: TahfidzkuApiService,
+    private val tokenDataStore: TokenDataStore
+) : AuthRepository {
+
+    override val sessionStream: Flow<UserSession> = tokenDataStore.userSessionFlow
+
+    override suspend fun login(request: LoginRequest): Result<User> {
+        return try {
+            val response = apiService.login(request)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val data = response.body()?.data!!
+                tokenDataStore.saveSession(data.accessToken, data.refreshToken, data.user)
+                Result.success(data.user)
+            } else {
+                val err = response.body()?.message ?: response.errorBody()?.string() ?: "Gagal login"
+                Result.failure(Exception(err))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun registerWali(request: RegisterWaliRequest): Result<User> {
+        return try {
+            val response = apiService.registerWali(request)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val data = response.body()?.data!!
+                tokenDataStore.saveSession(data.accessToken, data.refreshToken, data.user)
+                Result.success(data.user)
+            } else {
+                val err = response.body()?.message ?: "Gagal mendaftar wali"
+                Result.failure(Exception(err))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun logout(): Result<Unit> {
+        return try {
+            val refreshToken = tokenDataStore.getRefreshToken()
+            if (!refreshToken.isNullOrBlank()) {
+                apiService.logout(RefreshTokenRequest(refreshToken))
+            }
+            tokenDataStore.clearSession()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            tokenDataStore.clearSession()
+            Result.success(Unit)
+        }
+    }
+
+    override suspend fun changePassword(request: ChangePasswordRequest): Result<Unit> {
+        return try {
+            val response = apiService.changePassword(request)
+            if (response.isSuccessful && response.body()?.success == true) {
+                tokenDataStore.setPasswordChanged()
+                Result.success(Unit)
+            } else {
+                val err = response.body()?.message ?: "Gagal mengubah kata sandi"
+                Result.failure(Exception(err))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+}
