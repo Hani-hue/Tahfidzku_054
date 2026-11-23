@@ -17,13 +17,20 @@ data class SantriProfile(
 )
 
 data class RingkasanProgress(
-    @SerializedName("total_juz") val total_juz: Float,
-    @SerializedName("total_surah") val total_surah: Int,
-    @SerializedName("total_ayat") val total_ayat: Int,
-    @SerializedName("total_halaman") val total_halaman: Float,
-    @SerializedName("rata_rata_nilai") val rata_rata_nilai: Float,
-    @SerializedName("total_setoran") val total_setoran: Int
-)
+    @SerializedName("total_juz") val totalJuz: Float,
+    @SerializedName("total_surah") val totalSurah: Int,
+    @SerializedName("total_ayat") val totalAyat: Int,
+    @SerializedName("total_halaman") val totalHalaman: Float,
+    @SerializedName("rata_rata_nilai") val rataRataNilai: Float,
+    @SerializedName("total_setoran") val totalSetoran: Int
+) {
+    val total_juz: Float get() = totalJuz
+    val total_surah: Int get() = totalSurah
+    val total_ayat: Int get() = totalAyat
+    val total_halaman: Float get() = totalHalaman
+    val rata_rata_nilai: Float get() = rataRataNilai
+    val total_setoran: Int get() = totalSetoran
+}
 
 data class JuzStatus(
     @SerializedName("juz") val juz: Int,
