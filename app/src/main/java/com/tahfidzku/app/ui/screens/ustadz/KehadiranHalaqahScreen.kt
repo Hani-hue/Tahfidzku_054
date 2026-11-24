@@ -4,10 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,6 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KehadiranHalaqahScreen(
     kehadiranViewModel: KehadiranViewModel,
@@ -34,13 +41,48 @@ fun KehadiranHalaqahScreen(
     val actionState by kehadiranViewModel.actionState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Input Presensi Sesi, 1: Rekap & Riwayat
+    var searchQuery by remember { mutableStateOf("") }
 
     // Map santriId -> status ('HADIR', 'IZIN', 'SAKIT', 'ALPA')
     val presensiStatusMap = remember { mutableStateMapOf<Int, String>() }
 
+    // DatePickerDialog state
+    var showDatePicker by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         santriViewModel.loadSantri()
         kehadiranViewModel.loadKehadiran()
+    }
+
+    // DatePickerDialog untuk memilih tanggal sesi halaqah
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = run {
+                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                try { sdf.parse(selectedTanggal)?.time } catch (e: Exception) { null }
+                    ?: System.currentTimeMillis()
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                        val tgl = sdf.format(Date(millis))
+                        kehadiranViewModel.setTanggal(tgl)
+                        kehadiranViewModel.loadKehadiran()
+                    }
+                    showDatePicker = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 
     LaunchedEffect(kehadiranState) {
@@ -56,13 +98,16 @@ fun KehadiranHalaqahScreen(
         if (actionState is FormActionUiState.Success) {
             snackbarHostState.showSnackbar((actionState as FormActionUiState.Success).message)
             kehadiranViewModel.resetActionState()
+        } else if (actionState is FormActionUiState.Error) {
+            snackbarHostState.showSnackbar((actionState as FormActionUiState.Error).message)
+            kehadiranViewModel.resetActionState()
         }
     }
 
     Scaffold(
         topBar = {
             AppTopBar(
-                title = "Presensi Kehadiran Halaqah",
+                title = "Presensi & Rekap Kehadiran",
                 canNavigateBack = true,
                 navigateUp = onNavigateBack
             )
@@ -81,89 +126,232 @@ fun KehadiranHalaqahScreen(
                 .fillMaxSize()
                 .background(BackgroundLight)
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Rekap Card
-            if (kehadiranState is KehadiranListUiState.Success) {
-                val rekap = (kehadiranState as KehadiranListUiState.Success).rekap
-                if (rekap != null) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceAround
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Hadir", style = MaterialTheme.typography.labelSmall, color = StatusSuccess)
-                                Text("${rekap.hadir}", fontWeight = FontWeight.Bold)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Izin", style = MaterialTheme.typography.labelSmall, color = StatusWarning)
-                                Text("${rekap.izin}", fontWeight = FontWeight.Bold)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Sakit", style = MaterialTheme.typography.labelSmall, color = StatusInfo)
-                                Text("${rekap.sakit}", fontWeight = FontWeight.Bold)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Alpa", style = MaterialTheme.typography.labelSmall, color = StatusError)
-                                Text("${rekap.alpa}", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
+            // Tab Row: Input Sesi vs Rekap & Riwayat
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = SurfaceWhite,
+                contentColor = PrimaryGreen
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Input Presensi Sesi", fontWeight = FontWeight.SemiBold) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Rekap Kehadiran", fontWeight = FontWeight.SemiBold) }
+                )
             }
 
-            Text(
-                text = "Tanggal Sesi: $selectedTanggal",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val santriList = if (santriListState is SantriListUiState.Success) {
+                    (santriListState as SantriListUiState.Success).list
+                } else emptyList()
 
-            val santriList = if (santriListState is SantriListUiState.Success) {
-                (santriListState as SantriListUiState.Success).list
-            } else emptyList()
-
-            if (santriList.isEmpty()) {
-                EmptyView("Belum ada santri terdaftar di halaqah.")
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(santriList) { santri ->
-                        val currentStatus = presensiStatusMap[santri.id] ?: "HADIR"
-                        PresensiSantriCard(
-                            santri = santri,
-                            currentStatus = currentStatus,
-                            onStatusSelected = { status ->
-                                presensiStatusMap[santri.id] = status
+                if (selectedTab == 0) {
+                    // TAB 0: Input Presensi Sesi
+                    // Card Rekap Hari Ini
+                    if (kehadiranState is KehadiranListUiState.Success) {
+                        val rekap = (kehadiranState as KehadiranListUiState.Success).rekap
+                        if (rekap != null) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceAround
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Hadir", style = MaterialTheme.typography.labelSmall, color = StatusSuccess)
+                                        Text("${rekap.hadir}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Izin", style = MaterialTheme.typography.labelSmall, color = StatusWarning)
+                                        Text("${rekap.izin}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Sakit", style = MaterialTheme.typography.labelSmall, color = StatusInfo)
+                                        Text("${rekap.sakit}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Alpa", style = MaterialTheme.typography.labelSmall, color = StatusError)
+                                        Text("${rekap.alpa}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    }
+                                }
                             }
+                        }
+                    }
+
+                    // Pemilih Tanggal Sesi Halaqah
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen)
+                    ) {
+                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Tanggal Sesi: $selectedTanggal (Klik untuk Ubah)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
 
-                Button(
-                    onClick = {
-                        val halaqahId = santriList.firstOrNull()?.halaqahId ?: 1
-                        val items = santriList.map { s ->
-                            BatchPresensiItem(
-                                santriId = s.id,
-                                status = presensiStatusMap[s.id] ?: "HADIR"
-                            )
+                    if (santriList.isEmpty()) {
+                        EmptyView("Belum ada santri terdaftar di halaqah.")
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            items(santriList) { santri ->
+                                val currentStatus = presensiStatusMap[santri.id] ?: "HADIR"
+                                PresensiSantriCard(
+                                    santri = santri,
+                                    currentStatus = currentStatus,
+                                    onStatusSelected = { status ->
+                                        presensiStatusMap[santri.id] = status
+                                    }
+                                )
+                            }
                         }
-                        kehadiranViewModel.recordBatchPresensi(halaqahId, items)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("Simpan Seluruh Presensi", fontWeight = FontWeight.Bold)
+
+                        Button(
+                            onClick = {
+                                val halaqahId = santriList.firstOrNull()?.halaqahId ?: 1
+                                val items = santriList.map { s ->
+                                    BatchPresensiItem(
+                                        santriId = s.id,
+                                        status = presensiStatusMap[s.id] ?: "HADIR"
+                                    )
+                                }
+                                kehadiranViewModel.recordBatchPresensi(halaqahId, items)
+                            },
+                            enabled = actionState !is FormActionUiState.Loading,
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            if (actionState is FormActionUiState.Loading) {
+                                CircularProgressIndicator(
+                                    color = SurfaceWhite,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Simpan Seluruh Presensi Sesi Ini", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                } else {
+                    // TAB 1: Rekap & Riwayat Kehadiran (Menjawab: "dimana rekap nya?")
+                    val filteredSantri = santriList.filter {
+                        it.namaLengkap.contains(searchQuery.trim(), ignoreCase = true) ||
+                        it.nis.contains(searchQuery.trim(), ignoreCase = true)
+                    }
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        label = { Text("Cari santri di rekap kehadiran...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextMuted) },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Card Akumulasi Halaqah
+                    if (kehadiranState is KehadiranListUiState.Success) {
+                        val rekap = (kehadiranState as KehadiranListUiState.Success).rekap
+                        val totalSesi = (rekap?.hadir ?: 0) + (rekap?.izin ?: 0) + (rekap?.sakit ?: 0) + (rekap?.alpa ?: 0)
+                        val persenHadir = if (totalSesi > 0) ((rekap?.hadir ?: 0) * 100) / totalSesi else 100
+
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Akumulasi Kehadiran Halaqah", fontWeight = FontWeight.Bold)
+                                    Text("$persenHadir% Rata-rata Hadir", color = PrimaryGreen, fontWeight = FontWeight.Bold)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { persenHadir / 100f },
+                                    color = PrimaryGreen,
+                                    trackColor = BackgroundLight,
+                                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Total Sesi Tercatat: $totalSesi", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                    Text("Hadir: ${rekap?.hadir ?: 0} | Izin: ${rekap?.izin ?: 0} | Sakit: ${rekap?.sakit ?: 0} | Alpa: ${rekap?.alpa ?: 0}",
+                                        style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Rekap Per Santri (${filteredSantri.size} Santri)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    if (filteredSantri.isEmpty()) {
+                        EmptyView("Tidak ada santri ditemukan.")
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(filteredSantri) { santri ->
+                                val statusSesiIni = presensiStatusMap[santri.id] ?: "HADIR"
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(santri.namaLengkap, fontWeight = FontWeight.Bold)
+                                            Text("NIS: ${santri.nis} • Angkatan: ${santri.angkatan ?: "2026"}",
+                                                style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                        }
+
+                                        StatusBadge(status = statusSesiIni)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

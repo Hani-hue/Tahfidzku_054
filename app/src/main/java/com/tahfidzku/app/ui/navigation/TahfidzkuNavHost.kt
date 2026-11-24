@@ -277,6 +277,7 @@ fun TahfidzkuNavHost(
             ProgressHalaqahScreen(
                 progressViewModel = progressViewModel,
                 santriViewModel = santriViewModel,
+                halaqahViewModel = halaqahViewModel,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToPeta = { santriId ->
                     navController.navigate(Screen.PetaHafalan.createRoute(santriId))
@@ -290,6 +291,8 @@ fun TahfidzkuNavHost(
             SantriHomeScreen(
                 progressViewModel = progressViewModel,
                 authViewModel = authViewModel,
+                laporanViewModel = laporanViewModel,
+                santriViewModel = santriViewModel,
                 onNavigate = { route -> navController.navigate(route) }
             )
         }
@@ -359,7 +362,10 @@ fun TahfidzkuNavHost(
         composable(Screen.BerkasLaporan.route) {
             BerkasLaporanScreen(
                 viewModel = berkasViewModel,
-                onNavigateBack = { navController.popBackStack() }
+                authViewModel = authViewModel,
+                laporanViewModel = laporanViewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
     }

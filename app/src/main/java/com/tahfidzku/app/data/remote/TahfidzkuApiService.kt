@@ -155,6 +155,9 @@ interface TahfidzkuApiService {
     @GET("api/progress/santri/{id}")
     suspend fun getSantriProgress(@Path("id") id: Int): Response<ApiResponse<SantriProgressData>>
 
+    @GET("api/progress/halaqah/{id}/target-rekap")
+    suspend fun getHalaqahProgressReport(@Path("id") id: Int): Response<ApiResponse<HalaqahProgressReport>>
+
     @GET("api/progress/perlu-perhatian")
     suspend fun getSantriPerluPerhatian(
         @Query("halaqah_id") halaqahId: Int? = null,

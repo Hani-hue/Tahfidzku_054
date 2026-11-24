@@ -8,6 +8,8 @@ data class Halaqah(
     @SerializedName("ustadz_id") val ustadzId: Int?,
     @SerializedName("tahun_ajaran") val tahunAjaran: String,
     @SerializedName("jadwal") val jadwal: String?,
+    @SerializedName("target_juz") val targetJuz: String? = null,
+    @SerializedName("target_deadline") val targetDeadline: String? = null,
     @SerializedName("ustadz") val ustadz: UstadzSimple? = null,
     @SerializedName("santri") val santri: List<SantriSimple>? = null
 )
@@ -29,7 +31,9 @@ data class CreateHalaqahRequest(
     @SerializedName("nama") val nama: String,
     @SerializedName("ustadz_id") val ustadzId: Int?,
     @SerializedName("tahun_ajaran") val tahunAjaran: String = "2026/2027",
-    @SerializedName("jadwal") val jadwal: String? = null
+    @SerializedName("jadwal") val jadwal: String? = null,
+    @SerializedName("target_juz") val targetJuz: String? = null,
+    @SerializedName("target_deadline") val targetDeadline: String? = null
 )
 
 data class AssignSantriRequest(

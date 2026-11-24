@@ -13,32 +13,63 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tahfidzku.app.data.local.LocalReportFile
+import com.tahfidzku.app.ui.components.AppBottomNavBar
 import com.tahfidzku.app.ui.components.AppTopBar
 import com.tahfidzku.app.ui.components.EmptyView
+import com.tahfidzku.app.ui.navigation.Screen
 import com.tahfidzku.app.ui.theme.*
+import com.tahfidzku.app.ui.viewmodel.AuthViewModel
 import com.tahfidzku.app.ui.viewmodel.BerkasViewModel
+import com.tahfidzku.app.ui.viewmodel.ExportActionState
+import com.tahfidzku.app.ui.viewmodel.LaporanListUiState
+import com.tahfidzku.app.ui.viewmodel.LaporanViewModel
 
 @Composable
 fun BerkasLaporanScreen(
     viewModel: BerkasViewModel,
-    onNavigateBack: () -> Unit
+    authViewModel: AuthViewModel? = null,
+    laporanViewModel: LaporanViewModel? = null,
+    onNavigateBack: () -> Unit,
+    onNavigate: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val files by viewModel.filesList.collectAsState()
     val message by viewModel.message.collectAsState()
+    val session by authViewModel?.userSession?.collectAsState() ?: remember { mutableStateOf(null) }
+    val exportState by laporanViewModel?.exportState?.collectAsState() ?: remember { mutableStateOf(ExportActionState.Idle) }
+    val laporanListState by laporanViewModel?.listState?.collectAsState() ?: remember { mutableStateOf(LaporanListUiState.Loading) }
 
     var showDeleteDialog by remember { mutableStateOf<LocalReportFile?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val userRole = session?.role?.uppercase() ?: "ADMIN"
+    val isSantri = userRole == "SANTRI"
+
     LaunchedEffect(Unit) {
         viewModel.loadFiles()
+        if (isSantri && laporanViewModel != null) {
+            val sId = session?.santriId
+            laporanViewModel.loadLaporan(santriId = sId)
+        }
     }
 
     LaunchedEffect(message) {
         if (!message.isNullOrBlank()) {
             snackbarHostState.showSnackbar(message!!)
             viewModel.clearMessage()
+        }
+    }
+
+    LaunchedEffect(exportState) {
+        if (exportState is ExportActionState.Success) {
+            snackbarHostState.showSnackbar((exportState as ExportActionState.Success).message)
+            viewModel.loadFiles() // Refresh list setelah ekspor baru
+            laporanViewModel?.resetExportState()
+        } else if (exportState is ExportActionState.Error) {
+            snackbarHostState.showSnackbar((exportState as ExportActionState.Error).message)
+            laporanViewModel?.resetExportState()
         }
     }
 
@@ -49,6 +80,15 @@ fun BerkasLaporanScreen(
                 canNavigateBack = true,
                 navigateUp = onNavigateBack
             )
+        },
+        bottomBar = {
+            if (onNavigate != null) {
+                AppBottomNavBar(
+                    currentRoute = Screen.BerkasLaporan.route,
+                    role = userRole,
+                    onNavigate = onNavigate
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
@@ -66,10 +106,75 @@ fun BerkasLaporanScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Seluruh rapor PDF dan rekap CSV yang Anda ekspor tersimpan di memori perangkat ini dan dapat dibuka atau dibagikan langsung.",
+                text = "Seluruh rapor PDF dan rekap CSV tersimpan di memori perangkat ini dan dapat dibuka atau dibagikan langsung.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted
             )
+
+            // Tombol Ekspor Rapor Mandiri (untuk Santri)
+            if (isSantri && laporanViewModel != null) {
+                val dataSantri = if (laporanListState is LaporanListUiState.Success) {
+                    (laporanListState as LaporanListUiState.Success).list.firstOrNull()
+                } else null
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = PrimaryGreen.copy(alpha = 0.08f)),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Ekspor Rapor Anda Sekarang",
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryGreen
+                        )
+                        Text(
+                            text = "Cetak dokumen resmi rapor capaian hafalan dan riwayat setoran Anda ke format PDF.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextDark
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    if (dataSantri != null) {
+                                        laporanViewModel.exportRaporPdf(dataSantri)
+                                    } else {
+                                        val sId = session?.santriId
+                                        laporanViewModel.loadLaporan(santriId = sId)
+                                    }
+                                },
+                                enabled = exportState !is ExportActionState.Loading,
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Ekspor Rapor PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    if (dataSantri != null) {
+                                        laporanViewModel.exportSetoranCsv(dataSantri)
+                                    }
+                                },
+                                enabled = dataSantri != null && exportState !is ExportActionState.Loading,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.TableChart, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Rekap CSV", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PrimaryGreen)
+                            }
+                        }
+                    }
+                }
+            }
 
             if (files.isEmpty()) {
                 EmptyView("Belum ada berkas PDF/CSV yang diekspor.")
@@ -111,7 +216,7 @@ fun BerkasLaporanScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "${fileItem.sizeFormatted} • ${fileItem.dateFormatted}",
+                                            text = "${fileItem.sizeFormatted} \u2022 ${fileItem.dateFormatted}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextMuted
                                         )

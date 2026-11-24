@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,31 +18,53 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tahfidzku.app.data.model.*
 import com.tahfidzku.app.ui.components.*
 import com.tahfidzku.app.ui.navigation.Screen
 import com.tahfidzku.app.ui.theme.*
 import com.tahfidzku.app.ui.viewmodel.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressHalaqahScreen(
     progressViewModel: ProgressViewModel,
     santriViewModel: SantriViewModel,
+    halaqahViewModel: HalaqahViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToPeta: (santriId: Int) -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    val santriListState by santriViewModel.listState.collectAsState()
+    val halaqahListState by halaqahViewModel.listState.collectAsState()
+    val halaqahReportState by progressViewModel.halaqahReportState.collectAsState()
     val perhatianState by progressViewModel.perluPerhatianState.collectAsState()
 
+    var selectedHalaqahId by remember { mutableStateOf<Int?>(null) }
+
     LaunchedEffect(Unit) {
+        halaqahViewModel.loadHalaqah()
         santriViewModel.loadSantri()
         progressViewModel.loadSantriPerluPerhatian()
+    }
+
+    LaunchedEffect(halaqahListState) {
+        if (halaqahListState is HalaqahListUiState.Success) {
+            val list = (halaqahListState as HalaqahListUiState.Success).list
+            if (list.isNotEmpty() && selectedHalaqahId == null) {
+                selectedHalaqahId = list.first().id
+            }
+        }
+    }
+
+    LaunchedEffect(selectedHalaqahId) {
+        selectedHalaqahId?.let { id ->
+            progressViewModel.loadHalaqahReport(id)
+        }
     }
 
     Scaffold(
         topBar = {
             AppTopBar(
-                title = "Progress & Monitoring Halaqah",
+                title = "Rekap Progress Halaqah",
                 canNavigateBack = true,
                 navigateUp = onNavigateBack
             )
@@ -52,7 +77,7 @@ fun ProgressHalaqahScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .background(BackgroundLight)
@@ -60,83 +85,446 @@ fun ProgressHalaqahScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Santri Perlu Perhatian (FR-25, FR-33)
-            val perhatianList = if (perhatianState is PerhatianListUiState.Success) {
-                (perhatianState as PerhatianListUiState.Success).list
-            } else emptyList()
-
-            if (perhatianList.isNotEmpty()) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = StatusError, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
+            // 1. Selector Halaqah (Multi-Halaqah Chip)
+            if (halaqahListState is HalaqahListUiState.Success) {
+                val halaqahs = (halaqahListState as HalaqahListUiState.Success).list
+                if (halaqahs.size > 1) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Perhatian: ${perhatianList.size} Santri Belum Setor > 7 Hari",
-                                fontWeight = FontWeight.Bold,
-                                color = StatusError,
-                                fontSize = 13.sp
+                                text = "Pilih Halaqah:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextMuted
                             )
-                        }
-                        perhatianList.forEach { p ->
-                            Text(
-                                text = "• ${p.nama} (${p.hariTanpaSetoran})",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = StatusError
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                halaqahs.forEach { h ->
+                                    FilterChip(
+                                        selected = h.id == selectedHalaqahId,
+                                        onClick = { selectedHalaqahId = h.id },
+                                        label = { Text(h.nama) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            Text(
-                text = "Peta Capaian Hafalan Santri",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            // 2. Alert Santri Perlu Perhatian (> 7 Hari Belum Setor)
+            val perhatianList = if (perhatianState is PerhatianListUiState.Success) {
+                (perhatianState as PerhatianListUiState.Success).list
+            } else emptyList()
 
-            when (val state = santriListState) {
-                is SantriListUiState.Loading -> LoadingView()
-                is SantriListUiState.Error -> ErrorRetryView(
-                    message = state.message,
-                    onRetry = { santriViewModel.loadSantri() }
-                )
-                is SantriListUiState.Success -> {
-                    if (state.list.isEmpty()) {
-                        EmptyView("Belum ada santri terdaftar.")
-                    } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize()
+            if (perhatianList.isNotEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(state.list) { santri ->
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier.fillMaxWidth()
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = StatusError,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Perhatian: ${perhatianList.size} Santri Belum Setor > 7 Hari",
+                                    fontWeight = FontWeight.Bold,
+                                    color = StatusError,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            perhatianList.forEach { p ->
+                                Text(
+                                    text = "• ${p.nama} (${p.hariTanpaSetoran})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = StatusError
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Rekap Progress Halaqah Content
+            when (val state = halaqahReportState) {
+                is HalaqahReportUiState.Loading -> {
+                    item {
+                        LoadingView(modifier = Modifier.height(200.dp))
+                    }
+                }
+                is HalaqahReportUiState.Error -> {
+                    item {
+                        ErrorRetryView(
+                            message = state.message,
+                            onRetry = { selectedHalaqahId?.let { progressViewModel.loadHalaqahReport(it) } }
+                        )
+                    }
+                }
+                is HalaqahReportUiState.Success -> {
+                    val report = state.report
+                    val header = report.halaqah
+                    val agregat = report.agregat
+
+                    // --- Kartu Indikator Agregat ---
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Groups,
+                                            contentDescription = null,
+                                            tint = PrimaryGreen,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                        Text(
+                                            text = header.nama,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PrimaryGreen
+                                        )
+                                    }
+                                    if (!header.targetDeadline.isNullOrBlank()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                tint = TextMuted,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = "Tenggat: ${header.targetDeadline}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextMuted
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "Target Hafalan: Juz ${header.targetJuz}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextDark
+                                )
+
+                                HorizontalDivider()
+
+                                // Rata-rata Agregat Capaian Seluruh Anggota
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
+                                        Text(
+                                            text = "Rata-Rata Capaian Halaqah",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextMuted
+                                        )
+                                        Text(
+                                            text = "${agregat.rataRataPersen}% Tuntas",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PrimaryGreen
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { agregat.rataRataPersen / 100f },
+                                        color = PrimaryGreen,
+                                        trackColor = BackgroundLight,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(10.dp)
+                                    )
+                                }
+
+                                // 3 Kotak Indikator Ringkas
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = BackgroundLight),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text("Anggota", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                            Text("${header.totalSantri}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        }
+                                    }
+
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFFDCFCE7)),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text("Khatam Target", style = MaterialTheme.typography.labelSmall, color = PrimaryGreen)
+                                            Text("${agregat.santriKhatamSemua}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PrimaryGreen)
+                                        }
+                                    }
+
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text("Perlu Pendampingan", style = MaterialTheme.typography.labelSmall, color = StatusError)
+                                            Text("${agregat.santriPerluPendampingan}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = StatusError)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // --- Progress Bar Per Juz Target ---
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "Capaian Per Juz Target Halaqah",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                report.progressPerJuz.forEach { pJuz ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Juz ${pJuz.juz}",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                text = "${pJuz.persenLulus}% Santri Khatam (${pJuz.santriSelesai}/${header.totalSantri})",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (pJuz.persenLulus >= 70) PrimaryGreen else if (pJuz.persenLulus >= 40) Color(0xFFF59E0B) else StatusError
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { pJuz.persenLulus / 100f },
+                                            color = if (pJuz.persenLulus >= 70) PrimaryGreen else if (pJuz.persenLulus >= 40) Color(0xFFF59E0B) else StatusError,
+                                            trackColor = BackgroundLight,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = "• ${pJuz.santriSelesai} Khatam  • ${pJuz.santriProses} Proses  • ${pJuz.santriBelum} Belum Mulai",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // --- Tabel / Kartu Santri Halaqah ---
+                    item {
+                        Text(
+                            text = "Rincian Capaian Santri Halaqah (${report.santri.size} Santri)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (report.santri.isEmpty()) {
+                        item {
+                            EmptyView("Belum ada santri terdaftar di halaqah ini.")
+                        }
+                    } else {
+                        items(report.santri) { s ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(santri.namaLengkap, fontWeight = FontWeight.Bold)
-                                            Text("NIS: ${santri.nis}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                            Text(
+                                                text = s.nama,
+                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                text = "NIS: ${s.nis}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextMuted
+                                            )
                                         }
 
-                                        Button(
-                                            onClick = { onNavigateToPeta(santri.id) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen)
+                                        if (s.butuhPendampingan) {
+                                            AssistChip(
+                                                onClick = {},
+                                                label = { Text("Butuh Pendampingan", fontSize = 11.sp, color = StatusError) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Default.Warning,
+                                                        contentDescription = null,
+                                                        tint = StatusError,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                },
+                                                colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFFEE2E2))
+                                            )
+                                        } else if (s.juzSelesaiCount == s.totalTargetJuz) {
+                                            AssistChip(
+                                                onClick = {},
+                                                label = { Text("Khatam Target", fontSize = 11.sp, color = PrimaryGreen) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Default.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = PrimaryGreen,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                },
+                                                colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFDCFCE7))
+                                            )
+                                        }
+                                    }
+
+                                    // Capaian Juz Target
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Target Selesai: ${s.juzSelesaiCount}/${s.totalTargetJuz} Juz",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = "${s.persenKeseluruhan}% Capaian",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (s.persenKeseluruhan >= 70) PrimaryGreen else if (s.persenKeseluruhan >= 40) Color(0xFFF59E0B) else StatusError
+                                        )
+                                    }
+
+                                    // Status per Juz Target Chips
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        s.statusPerJuz.forEach { j ->
+                                            val badgeBg = when (j.status) {
+                                                "KHATAM" -> Color(0xFFDCFCE7)
+                                                "SEDANG" -> Color(0xFFFEF3C7)
+                                                else -> BackgroundLight
+                                            }
+                                            val badgeTextColor = when (j.status) {
+                                                "KHATAM" -> PrimaryGreen
+                                                "SEDANG" -> Color(0xFFD97706)
+                                                else -> TextMuted
+                                            }
+                                            Surface(
+                                                color = badgeBg,
+                                                shape = MaterialTheme.shapes.extraSmall
+                                            ) {
+                                                Text(
+                                                    text = "J${j.juz}: ${if (j.status == "KHATAM") "LULUS" else "${j.persen}%"}",
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = badgeTextColor
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalDivider()
+
+                                    // Tombol Peta 30 Juz Santri
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        TextButton(
+                                            onClick = { onNavigateToPeta(s.santriId) }
                                         ) {
-                                            Icon(Icons.Default.AutoStories, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Peta 30 Juz", fontSize = 12.sp)
+                                            Icon(
+                                                Icons.Default.AutoStories,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = PrimaryGreen
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                "Lihat Peta 30 Juz",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PrimaryGreen
+                                            )
                                         }
                                     }
                                 }
