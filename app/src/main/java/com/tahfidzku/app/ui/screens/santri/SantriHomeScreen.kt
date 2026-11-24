@@ -17,15 +17,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tahfidzku.app.data.model.LaporanSantri
 import com.tahfidzku.app.ui.components.*
 import com.tahfidzku.app.ui.navigation.Screen
 import com.tahfidzku.app.ui.theme.*
 import com.tahfidzku.app.ui.viewmodel.AuthViewModel
 import com.tahfidzku.app.ui.viewmodel.ExportActionState
+import com.tahfidzku.app.ui.viewmodel.LaporanListUiState
 import com.tahfidzku.app.ui.viewmodel.LaporanViewModel
 import com.tahfidzku.app.ui.viewmodel.ProgressUiState
 import com.tahfidzku.app.ui.viewmodel.ProgressViewModel
-import com.tahfidzku.app.ui.viewmodel.SantriListUiState
 import com.tahfidzku.app.ui.viewmodel.SantriViewModel
 
 @Composable
@@ -33,19 +34,19 @@ fun SantriHomeScreen(
     progressViewModel: ProgressViewModel,
     authViewModel: AuthViewModel,
     laporanViewModel: LaporanViewModel,
-    santriViewModel: SantriViewModel,
+    santriViewModel: SantriViewModel? = null,
     onNavigate: (String) -> Unit
 ) {
     val session by authViewModel.userSession.collectAsState()
     val progressState by progressViewModel.progressState.collectAsState()
     val exportState by laporanViewModel.exportState.collectAsState()
-    val santriListState by santriViewModel.listState.collectAsState()
+    val laporanListState by laporanViewModel.listState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(session) {
         val santriId = session?.santriId ?: 1
         progressViewModel.loadSantriProgress(santriId)
-        santriViewModel.loadSantri()
+        laporanViewModel.loadLaporan()
     }
 
     LaunchedEffect(exportState) {
@@ -199,19 +200,37 @@ fun SantriHomeScreen(
                     }
 
                     // --- Tombol Unduh Rapor PDF Santri ---
+                    val allLaporanList = if (laporanListState is LaporanListUiState.Success)
+                        (laporanListState as LaporanListUiState.Success).list
+                    else emptyList()
+
                     OutlinedButton(
                         onClick = {
                             val sId = session?.santriId ?: 1
-                            laporanViewModel.loadLaporan(santriId = sId)
+                            val myReport = allLaporanList.firstOrNull { it.santriId == sId }
+                            if (myReport != null) {
+                                laporanViewModel.exportRaporPdf(myReport)
+                            } else {
+                                onNavigate(Screen.BerkasLaporan.route)
+                            }
                         },
+                        enabled = exportState !is ExportActionState.Loading,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 44.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryGreen)
                     ) {
-                        Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Unduh Rapor PDF Saya", fontWeight = FontWeight.SemiBold)
+                        if (exportState is ExportActionState.Loading) {
+                            CircularProgressIndicator(
+                                color = PrimaryGreen,
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Unduh Rapor PDF Saya", fontWeight = FontWeight.SemiBold)
+                        }
                     }
 
                     // Shortcut ke Peta 30 Juz
@@ -228,13 +247,8 @@ fun SantriHomeScreen(
                     }
 
                     // --- Perbandingan Progress dengan Santri Halaqah yang Sama ---
-                    val allSantri = if (santriListState is SantriListUiState.Success)
-                        (santriListState as SantriListUiState.Success).list
-                    else emptyList()
-
-                    // Filter santri halaqah yang sama berdasarkan nama halaqah
-                    val rekanHalaqah = allSantri.filter {
-                        it.halaqahNama.equals(halaqahNama, ignoreCase = true) && halaqahNama.isNotBlank()
+                    val rekanHalaqah = allLaporanList.filter { item: LaporanSantri ->
+                        item.halaqah.equals(halaqahNama, ignoreCase = true) && halaqahNama.isNotBlank()
                     }
 
                     if (rekanHalaqah.isNotEmpty()) {
@@ -252,8 +266,8 @@ fun SantriHomeScreen(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 rekanHalaqah
                                     .sortedByDescending { it.totalAyatZiyadah }
-                                    .forEachIndexed { index, santri ->
-                                        val isMe = santri.id == (session?.santriId ?: -1)
+                                    .forEachIndexed { index: Int, santriReport: LaporanSantri ->
+                                        val isMe = santriReport.santriId == (session?.santriId ?: -1)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -275,14 +289,14 @@ fun SantriHomeScreen(
                                                     fontSize = 14.sp
                                                 )
                                                 Text(
-                                                    text = if (isMe) "${santri.namaLengkap} (Saya)" else santri.namaLengkap,
+                                                    text = if (isMe) "${santriReport.nama} (Saya)" else santriReport.nama,
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = if (isMe) FontWeight.Bold else FontWeight.Normal,
                                                     color = if (isMe) PrimaryGreen else TextDark
                                                 )
                                             }
                                             Text(
-                                                text = "${santri.totalAyatZiyadah} Ayat",
+                                                text = "${santriReport.totalAyatZiyadah} Ayat (~${santriReport.estimasiJuz} Juz)",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = if (isMe) FontWeight.Bold else FontWeight.Normal,
                                                 color = if (isMe) PrimaryGreen else TextMuted

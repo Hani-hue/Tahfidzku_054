@@ -14,7 +14,9 @@ data class Santri(
     @SerializedName("kontak_wali") val kontakWali: String?,
     @SerializedName("halaqah") val halaqah: HalaqahSimple? = null,
     @SerializedName("user") val user: UserSimple? = null
-)
+) {
+    val halaqahNama: String get() = halaqah?.nama ?: ""
+}
 
 data class HalaqahSimple(
     @SerializedName("id") val id: Int,
