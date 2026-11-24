@@ -23,6 +23,14 @@ const Halaqah = sequelize.define('Halaqah', {
   jadwal: {
     type: DataTypes.STRING(100),
     allowNull: true
+  },
+  target_juz: {
+    type: DataTypes.STRING(255), // comma-separated juz e.g. "28,29,30"
+    allowNull: true
+  },
+  target_deadline: {
+    type: DataTypes.DATEONLY,
+    allowNull: true
   }
 }, {
   tableName: 'halaqah',

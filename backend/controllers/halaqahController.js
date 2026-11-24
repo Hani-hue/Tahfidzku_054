@@ -46,7 +46,7 @@ exports.getHalaqahById = async (req, res) => {
 
 exports.createHalaqah = async (req, res) => {
   try {
-    const { nama, ustadz_id, jadwal, tahun_ajaran } = req.body;
+    const { nama, ustadz_id, jadwal, tahun_ajaran, target_juz, target_deadline } = req.body;
     if (!nama) {
       return res.status(400).json({ success: false, message: 'Nama halaqah wajib diisi' });
     }
@@ -55,7 +55,9 @@ exports.createHalaqah = async (req, res) => {
       nama,
       ustadz_id: ustadz_id || null,
       jadwal: jadwal || 'Setiap Ba\'da Subuh & Maghrib',
-      tahun_ajaran: tahun_ajaran || '2026/2027'
+      tahun_ajaran: tahun_ajaran || '2026/2027',
+      target_juz: target_juz || null,
+      target_deadline: target_deadline || null
     });
 
     return res.status(201).json({ success: true, message: 'Halaqah berhasil dibuat', data: newHalaqah });
@@ -68,7 +70,7 @@ exports.createHalaqah = async (req, res) => {
 exports.updateHalaqah = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nama, ustadz_id, jadwal, tahun_ajaran } = req.body;
+    const { nama, ustadz_id, jadwal, tahun_ajaran, target_juz, target_deadline } = req.body;
 
     const halaqah = await Halaqah.findByPk(id);
     if (!halaqah) {
@@ -79,7 +81,9 @@ exports.updateHalaqah = async (req, res) => {
       nama: nama || halaqah.nama,
       ustadz_id: ustadz_id !== undefined ? ustadz_id : halaqah.ustadz_id,
       jadwal: jadwal || halaqah.jadwal,
-      tahun_ajaran: tahun_ajaran || halaqah.tahun_ajaran
+      tahun_ajaran: tahun_ajaran || halaqah.tahun_ajaran,
+      target_juz: target_juz !== undefined ? target_juz : halaqah.target_juz,
+      target_deadline: target_deadline !== undefined ? target_deadline : halaqah.target_deadline
     });
 
     return res.json({ success: true, message: 'Data halaqah berhasil diperbarui', data: halaqah });

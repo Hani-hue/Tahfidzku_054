@@ -190,3 +190,144 @@ exports.getSantriPerluPerhatian = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Gagal memuat santri perlu perhatian' });
   }
 };
+
+// Rekap Progres Halaqah berdasarkan Target Juz (Agregat + Rincian Per Juz + Tabel Santri)
+exports.getHalaqahProgressReport = async (req, res) => {
+  try {
+    const { id } = req.params; // halaqah_id
+    const halaqah = await Halaqah.findByPk(id, {
+      include: [
+        { model: Santri, as: 'santri' }
+      ]
+    });
+
+    if (!halaqah) {
+      return res.status(404).json({ success: false, message: 'Halaqah tidak ditemukan' });
+    }
+
+    const targetJuzList = halaqah.target_juz
+      ? halaqah.target_juz.split(',').map(j => parseInt(j.trim())).filter(j => !isNaN(j))
+      : [30]; // default juz 30
+
+    const santriList = halaqah.santri || [];
+    const surahs = await Surah.findAll({ order: [['nomor', 'ASC']] });
+
+    // Rincian capaian per santri
+    const santriReport = [];
+    const juzBreakdownMap = {}; // juz -> { totalSelesai, totalSantri }
+    targetJuzList.forEach(j => {
+      juzBreakdownMap[j] = { juz: j, santri_selesai: 0, santri_proses: 0, santri_belum: 0 };
+    });
+
+    for (const s of santriList) {
+      const setoranLulus = await Setoran.findAll({
+        where: {
+          santri_id: s.id,
+          jenis: 'ZIYADAH',
+          status: 'LULUS',
+          dihapus_pada: null
+        }
+      });
+
+      const memorizedAyatMap = new Map();
+      setoranLulus.forEach(st => {
+        if (st.surah_awal === st.surah_akhir) {
+          for (let a = st.ayat_awal; a <= st.ayat_akhir; a++) {
+            memorizedAyatMap.set(`${st.surah_awal}:${a}`, true);
+          }
+        } else {
+          memorizedAyatMap.set(`${st.surah_awal}:${st.ayat_awal}`, true);
+          memorizedAyatMap.set(`${st.surah_akhir}:${st.ayat_akhir}`, true);
+        }
+      });
+
+      // Evaluasi per target juz
+      let juzSelesaiCount = 0;
+      const statusPerJuz = [];
+
+      for (const j of targetJuzList) {
+        const surahsInJuz = surahs.filter(su => su.juz_awal === j);
+        let juzAyatMemorized = 0;
+        let totalJuzAyat = 0;
+
+        surahsInJuz.forEach(su => {
+          totalJuzAyat += su.jumlah_ayat;
+          for (let a = 1; a <= su.jumlah_ayat; a++) {
+            if (memorizedAyatMap.has(`${su.nomor}:${a}`)) juzAyatMemorized++;
+          }
+        });
+
+        const targetAyatTotal = totalJuzAyat || 200;
+        let st = 'BELUM';
+        if (juzAyatMemorized >= targetAyatTotal) {
+          st = 'KHATAM';
+          juzSelesaiCount++;
+          if (juzBreakdownMap[j]) juzBreakdownMap[j].santri_selesai++;
+        } else if (juzAyatMemorized > 0) {
+          st = 'SEDANG';
+          if (juzBreakdownMap[j]) juzBreakdownMap[j].santri_proses++;
+        } else {
+          if (juzBreakdownMap[j]) juzBreakdownMap[j].santri_belum++;
+        }
+
+        statusPerJuz.push({
+          juz: j,
+          status: st,
+          ayat_terhafal: juzAyatMemorized,
+          total_ayat: targetAyatTotal,
+          persen: Math.min(100, Math.round((juzAyatMemorized / targetAyatTotal) * 100))
+        });
+      }
+
+      const persenKeseluruhan = targetJuzList.length > 0
+        ? Math.round((juzSelesaiCount / targetJuzList.length) * 100)
+        : 0;
+
+      santriReport.push({
+        santri_id: s.id,
+        nis: s.nis,
+        nama: s.nama_lengkap,
+        juz_selesai_count: juzSelesaiCount,
+        total_target_juz: targetJuzList.length,
+        persen_keseluruhan: persenKeseluruhan,
+        butuh_pendampingan: persenKeseluruhan < 40,
+        status_per_juz: statusPerJuz
+      });
+    }
+
+    // Hitung rata-rata agregat halaqah
+    const totalSantri = santriList.length;
+    const rataRataCapaian = totalSantri > 0
+      ? Math.round(santriReport.reduce((acc, curr) => acc + curr.persen_keseluruhan, 0) / totalSantri)
+      : 0;
+
+    const santriKhatamSemua = santriReport.filter(sr => sr.juz_selesai_count === targetJuzList.length).length;
+    const santriPerluPendampingan = santriReport.filter(sr => sr.butuh_pendampingan).length;
+
+    return res.json({
+      success: true,
+      data: {
+        halaqah: {
+          id: halaqah.id,
+          nama: halaqah.nama,
+          target_juz: halaqah.target_juz || '30',
+          target_deadline: halaqah.target_deadline,
+          total_santri: totalSantri
+        },
+        agregat: {
+          rata_rata_persen: rataRataCapaian,
+          santri_khatam_semua: santriKhatamSemua,
+          santri_perlu_pendampingan: santriPerluPendampingan
+        },
+        progress_per_juz: Object.values(juzBreakdownMap).map(jb => ({
+          ...jb,
+          persen_lulus: totalSantri > 0 ? Math.round((jb.santri_selesai / totalSantri) * 100) : 0
+        })),
+        santri: santriReport
+      }
+    });
+  } catch (error) {
+    console.error('getHalaqahProgressReport error:', error);
+    return res.status(500).json({ success: false, message: 'Gagal memuat rekap progres halaqah' });
+  }
+};

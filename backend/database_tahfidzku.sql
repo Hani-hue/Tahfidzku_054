@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS `halaqah` (
   `ustadz_id` INT NULL,
   `tahun_ajaran` VARCHAR(20) NOT NULL DEFAULT '2026/2027',
   `jadwal` VARCHAR(100) NULL,
+  `target_juz` VARCHAR(255) NULL,
+  `target_deadline` DATE NULL,
   `dibuat_pada` DATETIME DEFAULT CURRENT_TIMESTAMP,
   `diperbarui_pada` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`ustadz_id`) REFERENCES `ustadz`(`id`) ON DELETE SET NULL

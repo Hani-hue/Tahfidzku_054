@@ -68,7 +68,8 @@ async function startServer() {
   try {
     await ensureDatabaseExists();
     await sequelize.authenticate();
-    console.log('✅ Koneksi MySQL berhasil terhubung.');
+    await sequelize.sync({ alter: true });
+    console.log('✅ Koneksi MySQL berhasil terhubung dan skema tersinkronisasi.');
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`🚀 Tahfidzku REST API berjalan di http://localhost:${PORT}`);
       console.log(`📱 Untuk Android Emulator gunakan: http://10.0.2.2:${PORT}/api`);

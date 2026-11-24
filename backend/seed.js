@@ -122,9 +122,16 @@ async function seedDatabase() {
         nama: 'Halaqah Al-Fatihah (Takhassus)',
         ustadz_id: u1.id,
         tahun_ajaran: '2026/2027',
-        jadwal: 'Ba\'da Subuh & Ba\'da Ashar'
+        jadwal: 'Ba\'da Subuh & Ba\'da Ashar',
+        target_juz: '28,29,30',
+        target_deadline: '2026-12-31'
       });
       console.log('✅ Halaqah Al-Fatihah dibuat.');
+    } else {
+      await h1.update({
+        target_juz: h1.target_juz || '28,29,30',
+        target_deadline: h1.target_deadline || '2026-12-31'
+      });
     }
 
     let h2 = await Halaqah.findOne({ where: { nama: 'Halaqah Al-Ikhlas (Reguler)' } });
@@ -133,9 +140,16 @@ async function seedDatabase() {
         nama: 'Halaqah Al-Ikhlas (Reguler)',
         ustadz_id: u2.id,
         tahun_ajaran: '2026/2027',
-        jadwal: 'Ba\'da Maghrib & Ba\'da Isya'
+        jadwal: 'Ba\'da Maghrib & Ba\'da Isya',
+        target_juz: '30',
+        target_deadline: '2026-12-31'
       });
       console.log('✅ Halaqah Al-Ikhlas dibuat.');
+    } else {
+      await h2.update({
+        target_juz: h2.target_juz || '30',
+        target_deadline: h2.target_deadline || '2026-12-31'
+      });
     }
 
     // 5. Seed Santri & Akun (FR-07)
