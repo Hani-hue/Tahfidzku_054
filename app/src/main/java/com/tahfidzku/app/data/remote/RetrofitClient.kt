@@ -1,6 +1,8 @@
 package com.tahfidzku.app.data.remote
 
 import com.tahfidzku.app.data.local.TokenDataStore
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -10,17 +12,33 @@ import java.util.concurrent.TimeUnit
 object RetrofitClient {
 
     // Default IP laptop untuk HP fisik (atau http://10.0.2.2:5000/ untuk Android Emulator)
-    var BASE_URL = "http://192.168.110.76:5000/"
+    var BASE_URL = "http://192.168.100.15:5000/"
 
     fun createService(tokenDataStore: TokenDataStore): TahfidzkuApiService {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BODY
         }
 
+        // Interceptor dinamis: mengubah host/port secara real-time saat user mengubah konfigurasi di aplikasi
+        val dynamicHostInterceptor = Interceptor { chain ->
+            var request = chain.request()
+            val targetUrl = BASE_URL.toHttpUrlOrNull()
+            if (targetUrl != null) {
+                val newUrl = request.url.newBuilder()
+                    .scheme(targetUrl.scheme)
+                    .host(targetUrl.host)
+                    .port(targetUrl.port)
+                    .build()
+                request = request.newBuilder().url(newUrl).build()
+            }
+            chain.proceed(request)
+        }
+
         val authInterceptor = AuthInterceptor(tokenDataStore)
         val tokenAuthenticator = TokenAuthenticator(tokenDataStore, BASE_URL)
 
         val okHttpClient = OkHttpClient.Builder()
+            .addInterceptor(dynamicHostInterceptor)
             .addInterceptor(authInterceptor)
             .authenticator(tokenAuthenticator)
             .addInterceptor(loggingInterceptor)
