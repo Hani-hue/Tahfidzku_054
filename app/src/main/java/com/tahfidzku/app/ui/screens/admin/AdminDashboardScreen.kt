@@ -114,7 +114,7 @@ fun AdminDashboardScreen(
                     (santriState as SantriListUiState.Success).list.size
                 } else 0
                 StatCard(
-                    title = "Total Santri",
+                    title = "Santri",
                     count = totalSantri.toString(),
                     icon = Icons.Default.School,
                     modifier = Modifier.weight(1f),
